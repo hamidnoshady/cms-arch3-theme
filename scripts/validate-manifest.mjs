@@ -35,6 +35,19 @@ if (!['public', 'private'].includes(deployment?.registryVisibility)) {
   fail('deployment.registryVisibility must be public or private')
 }
 
+const SHOWCASE_DATASETS = { 'cafe-menu': 'store', architecture: 'portfolio', retail: 'store', portfolio: 'portfolio', business: 'business' }
+if (!manifest.showcase || typeof manifest.showcase !== 'object') {
+  fail('showcase.dataset is required for the automatic demo')
+} else {
+  const key = manifest.showcase.dataset
+  if (typeof key !== 'string' || !/^[a-z][a-z0-9-]{0,60}$/.test(key)) fail('showcase.dataset is invalid')
+  const expectedType = SHOWCASE_DATASETS[key]
+  if (!expectedType) fail(`showcase.dataset ${key} is not a known dataset`)
+  if (!Array.isArray(manifest.siteTypes) || !manifest.siteTypes.includes(expectedType)) {
+    fail(`showcase.dataset ${key} requires siteTypes to include ${expectedType}`)
+  }
+}
+
 if (!manifest.proxiesApi) fail('proxiesApi must be true for direct/Coolify deployments')
 if (!manifest.settings || Array.isArray(manifest.settings) || typeof manifest.settings !== 'object') {
   fail('settings must be an object keyed by setting name')

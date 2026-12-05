@@ -1218,5 +1218,8 @@
     "registryProvider": "ghcr",
     "registryImageRepository": "ghcr.io/hamidnoshady/cms-arch3-theme",
     "registryVisibility": "public"
+  },
+  "showcase": {
+    "dataset": "architecture"
   }
 }

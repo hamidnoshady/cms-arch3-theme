@@ -32,6 +32,7 @@ const idOf = (value: unknown): null | string => {
  * the CMS's reserved `/posts/<slug>`.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  if (process.env.ESHOBE_SHOWCASE === 'true') return []
   const site = await getSiteOrNull()
   if (!site || site.status !== 'active') return []
   const env = cmsEnv()
