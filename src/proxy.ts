@@ -128,7 +128,11 @@ export const proxy = async (request: NextRequest): Promise<NextResponse> => {
     return notFound(request)
   }
 
-  return NextResponse.next({ request: { headers: routeHeaders() } })
+  const response = NextResponse.next({ request: { headers: routeHeaders() } })
+  if (process.env.ESHOBE_SHOWCASE === 'true') {
+    response.headers.set('x-robots-tag', 'noindex, nofollow')
+  }
+  return response
 }
 
 export const config = {
