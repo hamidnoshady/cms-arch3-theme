@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Input, Textarea } from '@/components/ui/input'
@@ -67,6 +67,13 @@ export const CmsForm = ({
   const [attempt, setAttempt] = useState(0)
   const [serverMessages, setServerMessages] = useState<string[]>([])
   const [status, setStatus] = useState<'error' | 'idle' | 'pending' | 'success'>('idle')
+  const showcase = useSyncExternalStore(
+    () => () => {},
+    () =>
+      typeof window !== 'undefined' &&
+      (window as unknown as { __ESHOBE_SHOWCASE__?: boolean }).__ESHOBE_SHOWCASE__ === true,
+    () => false,
+  )
 
   const fields = (form.fields ?? []).filter((field) => field.name && field.fieldType !== 'message')
   const messages = (form.fields ?? []).filter((field) => field.fieldType === 'message')
@@ -117,6 +124,7 @@ export const CmsForm = ({
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
+    if (showcase) return
     if (status === 'pending') return
     if (!validate()) return
 
@@ -227,7 +235,7 @@ export const CmsForm = ({
             ) : null}
 
             <div>
-              <Button disabled={status === 'pending'} type="submit">
+              <Button disabled={status === 'pending' || showcase} type="submit">
                 {status === 'pending' ? t.formPending : (form.submitButtonLabel ?? t.enter)}
               </Button>
             </div>

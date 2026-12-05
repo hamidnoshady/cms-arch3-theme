@@ -40,6 +40,7 @@ export const generateMetadata = async (): Promise<Metadata> => {
   const favicon = site?.branding?.favicon?.url ?? null
   return {
     metadataBase: origin ? new URL(origin) : undefined,
+    robots: process.env.ESHOBE_SHOWCASE === 'true' ? { follow: false, index: false } : undefined,
     description: site?.branding?.tagline ?? undefined,
     icons: favicon ? { icon: favicon } : undefined,
     // A document without any `<title>` is a defect: an unreachable descriptor is the
@@ -53,6 +54,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const headerList = await headers()
   const locale = headerList.get('x-arch-locale') === 'en' ? 'en' : 'fa'
   const site = await getSiteOrNull()
+  const showcase = process.env.ESHOBE_SHOWCASE === 'true'
   const fonts = fontReport()
   const typography = typographyCss(site?.themeRuntime?.settings)
   if (process.env.NODE_ENV !== 'production' && fonts.shazdeMissing.length > 0) {
@@ -67,12 +69,31 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {fonts.preload.map((href) => (
           <link as="font" crossOrigin="anonymous" href={href} key={href} rel="preload" type="font/woff2" />
         ))}
+        {showcase ? <script dangerouslySetInnerHTML={{ __html: 'window.__ESHOBE_SHOWCASE__=true' }} /> : null}
         <style dangerouslySetInnerHTML={{ __html: fontFaceCss() }} />
         {site?.theme ? <style dangerouslySetInnerHTML={{ __html: themeCss(site.theme) }} /> : null}
         {typography ? <style dangerouslySetInnerHTML={{ __html: typography }} /> : null}
       </head>
       <body>
         <DocumentLocale config={documentLocaleConfig()} />
+        {showcase ? (
+          <div
+            dir="auto"
+            role="note"
+            style={{
+              background: '#111',
+              color: '#fff',
+              font: '600 14px/1.7 system-ui, sans-serif',
+              padding: '0.65rem 1rem',
+              position: 'sticky',
+              textAlign: 'center',
+              top: 0,
+              zIndex: 9999,
+            }}
+          >
+            نسخه نمایشی · فرم تماس غیرفعال — Demo version · contact form disabled
+          </div>
+        ) : null}
         <SmoothScroll />
         {children}
       </body>

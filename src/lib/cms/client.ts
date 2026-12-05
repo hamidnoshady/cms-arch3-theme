@@ -76,6 +76,7 @@ export type CmsEnv = {
   cmsUrl: null | string
   defaultLocale: null | string
   hasCms: boolean
+  showcase: boolean
   publicOrigin: null | string
   siteDomain: null | string
   siteId: null | string
@@ -102,6 +103,7 @@ export const cmsEnv = (): CmsEnv => {
     cmsUrl,
     defaultLocale: first(process.env.ESHOBE_DEFAULT_LOCALE),
     hasCms: Boolean(cmsUrl),
+    showcase: process.env.ESHOBE_SHOWCASE === 'true',
     publicOrigin: first(process.env.ESHOBE_PUBLIC_ORIGIN),
     siteDomain,
     siteId,

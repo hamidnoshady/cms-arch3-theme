@@ -38,6 +38,7 @@ const TOP_LEVEL = new Set([
   'previewUrl',
   'proxiesApi',
   'settings',
+  'showcase',
   'siteTypes',
 ])
 
@@ -80,6 +81,10 @@ const PLATFORM_OWNED = new Set([
 describe('eshobe.theme.json', () => {
   it('declares only keys the CMS parser knows', () => {
     for (const key of Object.keys(manifest)) expect(TOP_LEVEL.has(key), `unknown key ${key}`).toBe(true)
+  })
+
+  it('declares the showcase dataset', () => {
+    expect(manifest.showcase).toEqual({ dataset: 'architecture' })
   })
 
   it('declares the contract this theme was built against', () => {

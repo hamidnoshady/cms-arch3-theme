@@ -21,6 +21,12 @@ export const dynamic = 'force-dynamic'
 const MAX_BODY_BYTES = 64 * 1024
 
 export const POST = async (request: Request) => {
+  if (process.env.ESHOBE_SHOWCASE === 'true') {
+    return NextResponse.json(
+      { error: 'showcase-read-only', message: 'این نسخه نمایشی است؛ ارسال فرم غیرفعال است.' },
+      { headers: { 'cache-control': 'no-store' }, status: 403 },
+    )
+  }
   if (fixturesEnabled()) {
     // Development fixtures: answer like a successful CMS submission so the form's
     // pending/success states can be exercised in a browser without a CMS.
