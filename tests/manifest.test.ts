@@ -120,17 +120,18 @@ describe('eshobe.theme.json', () => {
     expect(build.dockerfileLocation).toBe('Dockerfile')
     expect(build.port).toBe(3000)
     expect(build.healthCheckPath).toBe('/api/health')
-    for (const command of ['installCommand', 'buildCommand', 'startCommand']) {
+    for (const command of ['installCommand', 'buildCommand']) {
       expect(SAFE_COMMAND.test(String(build[command])), `unsafe ${command}`).toBe(true)
     }
-    // The three commands must be exactly the ones this repository runs, and the npm
-    // scripts they call must exist.
+    // Install/build are the repository's own npm scripts. The runtime image is the
+    // standalone output and does not carry `scripts/prepare-standalone.mjs`, so the
+    // manifest must not override the image's `node server.js` CMD.
     const scripts = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts as Record<string, string>
     expect(build.installCommand).toBe('npm ci')
     expect(build.buildCommand).toBe('npm run build')
-    expect(build.startCommand).toBe('npm run start:standalone')
+    expect(build.startCommand).toBeNull()
     expect(scripts.build).toBeDefined()
-    expect(scripts['start:standalone']).toBeDefined()
+    expect(scripts.start).toBeDefined()
   })
 
   it('declares environment variables as platform-owned and runtime-only', () => {

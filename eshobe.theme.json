@@ -35,7 +35,7 @@
     "installCommand": "npm ci",
     "isStatic": false,
     "port": 3000,
-    "startCommand": "npm run start:standalone"
+    "startCommand": null
   },
   "env": [
     {

@@ -1,11 +1,11 @@
-# Architecture portfolio theme — Eshobe CMS theme (`contractVersion = 1`)
+# Architecture portfolio theme — Bizamiz CMS theme (`contractVersion = 1`)
 
 A complete, bilingual (Persian-first RTL / English LTR) portfolio theme for an architecture
-studio, built against the Eshobe CMS theme contract. White surfaces, black type and
+studio, built against the Bizamiz CMS theme contract. White surfaces, black type and
 linework, photography in colour, square corners, restrained motion, and a structural line
 system that carries the layout instead of boxes.
 
-- **Theme authoring standard for all Eshobe themes:** [`eshobe-cms/docs/THEME_SETTINGS_STANDARD.md`](https://github.com/hamidnoshady/eshobe-cms/blob/main/docs/THEME_SETTINGS_STANDARD.md). This is the target design specification for shared Payload-native settings and desktop/tablet/mobile px typography; **do not use proposed manifest field types until supported by the CMS**. This theme's current percent-based settings remain active for backwards compatibility.
+- **Theme authoring standard:** [`docs/themes/README.md`](https://github.com/hamidnoshady/eshobe-cms/blob/main/docs/themes/README.md) and [`docs/themes/manifest-and-settings.md`](https://github.com/hamidnoshady/eshobe-cms/blob/main/docs/themes/manifest-and-settings.md). The CMS owns the settings UI, validation and persistence; this theme keeps its percent-based settings for backwards compatibility.
 - The design brief this theme implements is transcribed in [`docs/SPEC.md`](./docs/SPEC.md).
 - Tokens, both line systems, layout primitives, breakpoints and the component inventory are
   in [`docs/DESIGN-SYSTEM.md`](./docs/DESIGN-SYSTEM.md); font loading and weights are in
@@ -14,7 +14,7 @@ system that carries the layout instead of boxes.
   [`docs/LIMITATIONS.md`](./docs/LIMITATIONS.md).
 - What was tested, how to reproduce it, and the browser evidence is in
   [`docs/QA.md`](./docs/QA.md).
-- The CMS contract this theme is built against is [`docs/THEME_API.md`](./docs/THEME_API.md).
+- The CMS contract is [`docs/themes/cms-api.md`](https://github.com/hamidnoshady/eshobe-cms/blob/main/docs/themes/cms-api.md). The local [`docs/THEME_API.md`](./docs/THEME_API.md) is a vendored snapshot kept for offline reference and may lag the CMS.
 
 The manifest declares a `registry_image` deployment to the immutable public GHCR repository
 `ghcr.io/hamidnoshady/cms-arch3-theme`. Deploying an artifact remains an explicit CMS
@@ -32,9 +32,9 @@ accidental brand name from shipping.
 
 ## Requirements
 
-- Node 22+ (developed on 22.22)
+- Node 20.9+ (the image and CI use Node 24; `engines` allows 20.9+)
 - npm (one package manager, one lockfile — `package-lock.json` is committed)
-- A reachable Eshobe CMS instance for anything other than fixture/QA work
+- A reachable Bizamiz CMS instance for anything other than fixture/QA work
 
 `@eshobe/site-runtime` is **not published to npm**; it is vendored under
 `vendor/site-runtime/` and compiled locally by `npm run vendor:build`, which `typecheck`,
@@ -44,6 +44,7 @@ accidental brand name from shipping.
 
 ```bash
 npm ci
+cp .env.example .env   # placeholders; real values are injected by the CMS
 npm run dev            # http://localhost:3000
 ```
 
