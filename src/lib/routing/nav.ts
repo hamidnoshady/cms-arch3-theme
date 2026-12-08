@@ -1,28 +1,37 @@
 import 'server-only'
 
 import type { SiteContext } from '@/lib/cms/context'
-import type { CmsLink, NavItem } from '@/lib/cms/types'
+import type { CmsLink, MenuDoc, NavItem } from '@/lib/cms/types'
 import { mediaUrl } from '@/lib/utils/media'
 
-import { resolveCmsLink } from './links'
+import { resolveCmsLink, type ResolvedLink } from './links'
 import { href } from './locale'
+import { buildMenuTree, type MenuNode } from './menus'
 import { resolveThemeRoute } from './resolve'
 
 /**
  * CMS navigation → theme URLs.
  *
- * A menu item is a link group: `type: reference|custom`, with a polymorphic
- * `reference` (`pages` or `posts`). A referenced **page** that is bound to a section
- * slot lands on that section's fixed route (`/about`), not on its editable slug — the
- * customer can rename «درباره ما» without moving the URL.
+ * Supports both:
+ * 1. Named navigation trees (`menus` collection, grouped by `parentKey` and sorted by
+ *    `menuOrder`, published items only), and
+ * 2. The `header`/`footer` per-site singletons (`navItems[]`).
  */
 
 export type NavLink = {
+  children?: NavLink[]
   current: boolean
   external: boolean
   href: string
   label: string
   newTab: boolean
+}
+
+const localizedCurrentPath = (currentPath: string, ctx: SiteContext): string => {
+  const first = currentPath.split(/[/?#]/u)[1] ?? ''
+  return first === ctx.locale && ctx.locale !== ctx.site.defaultLocale
+    ? currentPath
+    : href(currentPath, ctx.locale, ctx.site)
 }
 
 /**
@@ -38,26 +47,76 @@ export const navLinks = async (
   ctx: SiteContext,
   currentPath: string,
 ): Promise<NavLink[]> => {
-  // Views pass their locale-neutral path (`/projects`); links are localized
-  // (`/en/projects`), so "current" is compared in the same, localized form.
-  const first = currentPath.split(/[/?#]/u)[1] ?? ''
-  const here = first === ctx.locale && ctx.locale !== ctx.site.defaultLocale ? currentPath : href(currentPath, ctx.locale, ctx.site)
+  const here = localizedCurrentPath(currentPath, ctx)
   const resolved = await Promise.all(
     (items ?? []).map(async (item) => {
       const link = item.link
-      const resolved = await resolveCmsLink(link, ctx)
-      if (!resolved) return null
-      const label = (link?.label ?? '').trim() || labelFromUrl(resolved.href)
+      const target = await resolveCmsLink(link, ctx)
+      if (!target) return null
+      const label = (link?.label ?? '').trim() || labelFromUrl(target.href)
       return {
-        current: !resolved.external && samePath(resolved.href, here),
-        external: resolved.external,
-        href: resolved.href,
+        current: !target.external && samePath(target.href, here),
+        external: target.external,
+        href: target.href,
         label,
-        newTab: resolved.newTab,
+        newTab: target.newTab,
       } satisfies NavLink
     }),
   )
   return resolved.filter((entry): entry is NavLink => Boolean(entry))
+}
+
+const toNavLink = (node: MenuNode): NavLink => ({
+  ...(node.children.length > 0 ? { children: node.children.map(toNavLink) } : {}),
+  current: node.current,
+  external: node.external,
+  href: node.href,
+  label: node.label,
+  newTab: node.newTab,
+})
+
+/**
+ * Resolve a named `menus` document into nested `NavLink[]`, honoring `status === 'published'`,
+ * `parentKey` hierarchy, `menuOrder` sibling sorting, and same-site published reference checks.
+ */
+export const menuNavLinks = async (
+  menu: MenuDoc | null | undefined,
+  ctx: SiteContext,
+  currentPath: string,
+): Promise<NavLink[]> => {
+  if (!menu || menu.isActive === false || !menu.items || menu.items.length === 0) return []
+  const here = localizedCurrentPath(currentPath, ctx)
+
+  const resolvedMap = new Map<string, ResolvedLink>()
+  await Promise.all(
+    menu.items.map(async (item) => {
+      if (!item || item.status !== 'published' || !item.key) return
+      const resolved = await resolveCmsLink(
+        {
+          newTab: item.newTab,
+          reference: item.reference,
+          type: item.type ?? (item.reference ? 'reference' : 'custom'),
+          url: item.url,
+        },
+        ctx,
+      )
+      if (resolved) resolvedMap.set(item.key.trim(), resolved)
+    }),
+  )
+
+  const tree = buildMenuTree(menu.items, (item) => {
+    const target = resolvedMap.get(item.key.trim())
+    if (!target) return null
+    return {
+      current: !target.external && samePath(target.href, here),
+      external: target.external,
+      fallbackLabel: labelFromUrl(target.href),
+      href: target.href,
+      newTab: target.newTab,
+    }
+  })
+
+  return tree.map(toNavLink)
 }
 
 const labelFromUrl = (url: string): string => {

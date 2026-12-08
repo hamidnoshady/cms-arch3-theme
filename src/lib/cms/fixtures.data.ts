@@ -538,6 +538,297 @@ export const FIXTURE_FORM = {
 
 export const FIXTURE_AUTHORS = { 'author-1': 'دفتر نمونه', 'author-2': 'گروه نمونه', 'author-3': 'مهمان' }
 
+export const FIXTURE_MENUS = [
+  {
+    description: 'فهرست اصلی نمونه (تست درخت منو)',
+    id: 'menu-primary',
+    isActive: true,
+    items: [
+      { key: 'projects', label: 'پروژه‌ها', menuOrder: 1, status: 'published', type: 'custom', url: '/projects' },
+      { key: 'education', label: 'آموزش', menuOrder: 2, status: 'published', type: 'custom', url: '/education' },
+      { key: 'blog', label: 'یادداشت‌ها', menuOrder: 3, status: 'published', type: 'custom', url: '/blog' },
+      { key: 'exhibitions', label: 'نمایشگاه‌ها', menuOrder: 4, status: 'published', type: 'custom', url: '/exhibitions' },
+      {
+        key: 'about',
+        label: 'درباره ما',
+        menuOrder: 5,
+        reference: { relationTo: 'pages', value: 'pg-about' },
+        status: 'published',
+        type: 'reference',
+      },
+      {
+        key: 'contact',
+        label: 'تماس',
+        menuOrder: 6,
+        reference: { relationTo: 'pages', value: 'pg-contact' },
+        status: 'published',
+        type: 'reference',
+      },
+      {
+        key: 'featured-note',
+        label: 'یادداشت برگزیده',
+        menuOrder: 7,
+        reference: { relationTo: 'posts', value: 'post-n1' },
+        status: 'published',
+        type: 'reference',
+      },
+      {
+        key: 'unpublished-draft-item',
+        label: 'آیتم پیش‌نویس (نباید نمایش داده شود)',
+        menuOrder: 8,
+        status: 'draft',
+        type: 'custom',
+        url: '/hidden-draft',
+      },
+    ],
+    location: 'header',
+    locations: ['header'],
+    name: 'فهرست اصلی',
+    slug: 'primary',
+    updatedAt: '2025-12-01T09:00:00.000Z',
+  },
+  {
+    id: 'menu-footer',
+    isActive: true,
+    items: [
+      {
+        key: 'services',
+        label: 'خدمات (نمونه)',
+        menuOrder: 1,
+        reference: { relationTo: 'pages', value: 'pg-services' },
+        status: 'published',
+        type: 'reference',
+      },
+      { key: 'disciplines', label: 'موضوعات (نمونه)', menuOrder: 2, status: 'published', type: 'custom', url: '/disciplines' },
+      { key: 'email', label: 'ایمیل نمونه', menuOrder: 3, status: 'published', type: 'custom', url: 'mailto:hello@example.com' },
+    ],
+    location: 'footer',
+    locations: ['footer'],
+    name: 'فهرست پاورقی',
+    slug: 'footer-links',
+    updatedAt: '2025-12-01T09:00:00.000Z',
+  },
+  {
+    id: 'menu-inactive',
+    isActive: false,
+    items: [{ key: 'old', label: 'منوی غیرفعال', menuOrder: 1, status: 'published', type: 'custom', url: '/old' }],
+    location: 'header',
+    locations: ['header'],
+    name: 'منوی غیرفعال',
+    slug: 'archived-header',
+    updatedAt: '2025-01-01T09:00:00.000Z',
+  },
+]
+
+export const FIXTURE_REDIRECTS = [
+  {
+    from: '/legacy-studio',
+    id: 'redir-1',
+    to: {
+      reference: { relationTo: 'pages' as const, value: { id: 'pg-about', slug: 'about' } },
+      type: 'reference' as const,
+    },
+  },
+  {
+    from: '/old-work',
+    id: 'redir-2',
+    to: {
+      type: 'custom' as const,
+      url: '/projects',
+    },
+  },
+]
+
+export const FIXTURE_COMMENTS = [
+  {
+    authorEmail: 'hidden-reviewer@example.com',
+    authorName: 'خوانندهٔ نمونه',
+    body: lexical('توضیح روشن دربارهٔ تناسب خطوط و فضای خالی در نما — این دیدگاه نمونه است.'),
+    commentType: 'comment' as const,
+    id: 'comment-1',
+    parent: null,
+    status: 'approved',
+    submittedAt: '2025-12-03T10:15:00.000Z',
+    targetCollection: 'posts' as const,
+    targetPost: 'post-n1',
+  },
+  {
+    authorEmail: 'staff-reply@example.com',
+    authorName: 'دفتر نمونه',
+    body: lexical('سپاس از خواندن یادداشت؛ نسخهٔ چاپی جزئیات نیز به‌زودی افزوده می‌شود.'),
+    commentType: 'comment' as const,
+    id: 'comment-2',
+    parent: 'comment-1',
+    status: 'approved',
+    submittedAt: '2025-12-04T08:30:00.000Z',
+    targetCollection: 'posts' as const,
+    targetPost: 'post-n1',
+  },
+  {
+    authorEmail: 'pending-user@example.com',
+    authorName: 'دیدگاه در انتظار تأیید',
+    body: lexical('این دیدگاه هنوز تأیید نشده و نباید در خروجی عمومی نمایش داده شود.'),
+    commentType: 'comment' as const,
+    id: 'comment-pending',
+    parent: null,
+    status: 'pending',
+    submittedAt: '2025-12-05T08:30:00.000Z',
+    targetCollection: 'posts' as const,
+    targetPost: 'post-n1',
+  },
+  {
+    authorEmail: 'visitor@example.com',
+    authorName: 'بازدیدکنندهٔ پروژه',
+    body: lexical('خوانایی پلان و کنترل نور طبیعی در حیاط میانی بسیار دقیق اجرا شده است.'),
+    commentType: 'review' as const,
+    id: 'comment-p1',
+    parent: null,
+    rating: 5,
+    status: 'approved',
+    submittedAt: '2025-11-12T12:00:00.000Z',
+    targetCollection: 'posts' as const,
+    targetPost: 'post-p1',
+  },
+]
+
+export const FIXTURE_TAXONOMIES = [
+  {
+    archiveSlug: 'disciplines',
+    description: 'رده‌بندی موضوعی نمونه برای نمایشگاه‌ها و پژوهش‌های معماری.',
+    hasArchive: true,
+    hierarchical: false,
+    id: 'tax-disciplines',
+    key: 'disciplines',
+    label: 'موضوعات',
+    pluralLabel: 'موضوعات (نمونه)',
+    singularLabel: 'موضوع',
+    updatedAt: '2025-11-01T09:00:00.000Z',
+  },
+]
+
+export const FIXTURE_TAXONOMY_TERMS = [
+  {
+    description: 'پژوهش دربارهٔ نسبت، روشنایی و سکون در فضا.',
+    id: 'term-spatial',
+    name: 'مطالعهٔ فضا (نمونه)',
+    parent: null,
+    slug: 'spatial-study',
+    taxonomy: 'tax-disciplines',
+    updatedAt: '2025-11-01T09:00:00.000Z',
+  },
+  {
+    description: 'بررسی آجر، بتن و مصالح بومی در مقیاس واقعی.',
+    id: 'term-material',
+    name: 'پژوهش مصالح (نمونه)',
+    parent: null,
+    slug: 'material-research',
+    taxonomy: 'tax-disciplines',
+    updatedAt: '2025-11-01T09:00:00.000Z',
+  },
+]
+
+export const FIXTURE_CONTENT_TYPES = [
+  {
+    archiveSlug: 'exhibitions',
+    description: 'آرشیو نمونه از نوع محتوای سفارشی CMS برای نمایشگاه‌ها و چیدمان‌های معماری.',
+    fieldSchema: [
+      { fieldType: 'text', key: 'venue', label: 'مکان برگزاری', required: false },
+      { fieldType: 'number', key: 'year', label: 'سال', required: false },
+      { fieldType: 'boolean', key: 'isOpen', label: 'در حال برگزاری', required: false },
+    ],
+    hasArchive: true,
+    hierarchical: false,
+    id: 'ct-exhibitions',
+    key: 'exhibitions',
+    label: 'نمایشگاه‌ها',
+    permalinkTemplate: '/{archive}/{slug}' as const,
+    pluralLabel: 'نمایشگاه‌ها (نمونه)',
+    singularLabel: 'نمایشگاه',
+    taxonomies: ['tax-disciplines'],
+    updatedAt: '2025-11-01T09:00:00.000Z',
+  },
+]
+
+export const FIXTURE_CONTENT_ENTRIES = [
+  {
+    authorName: 'دفتر نمونه',
+    body: lexical(
+      'این سند از نوع محتوای سفارشی CMS خوانده می‌شود تا چیدمان آرشیو، جدول مشخصات تایپ‌شده، گالری و ارتباطات متقاطع بررسی شود.',
+      'چیدمان کاملاً با زبان خط‌کش و فضای سفید پوسته هماهنگ است و هیچ فیلد اضافه‌ای از پیش فرض گرفته نمی‌شود.',
+    ),
+    contentType: 'ct-exhibitions',
+    excerpt: 'نمونهٔ نمایشگاه معماری برای بررسی آرشیو و جزئیات نوع محتوای سفارشی.',
+    fieldValues: { isOpen: true, venue: 'گالری نمونه، تهران', year: 1404 },
+    gallery: [
+      { image: media('gallery-01.jpg', 1600, 1067, 'نمای نمایشگاه نمونه ۱') },
+      { image: media('gallery-02.jpg', 1200, 1600, 'نمای نمایشگاه نمونه ۲') },
+    ],
+    heroImage: media('block-01.jpg', 1600, 1067, 'تصویر شاخص نمایشگاه نمونه'),
+    id: 'entry-ex-1',
+    metaDescription: 'نمایشگاه نمونهٔ نسبت و نور برای بررسی نوع محتوای سفارشی.',
+    noindex: false,
+    publishedAt: '2025-11-18T09:00:00.000Z',
+    slug: 'proportion-and-light',
+    status: 'published',
+    title: 'نسبت و نور — نمایشگاه نمونه',
+    updatedAt: '2025-11-18T09:00:00.000Z',
+  },
+  {
+    authorName: 'گروه نمونه',
+    body: lexical('پژوهش میدانی دربارهٔ بافت آجر و سایه‌روشن در جداره‌های شهری — متن آزمایشی.'),
+    contentType: 'ct-exhibitions',
+    excerpt: 'پژوهش نمونه دربارهٔ مصالح و جداره‌های شهری.',
+    fieldValues: { isOpen: false, venue: 'خانهٔ نمونه، اصفهان', year: 1403 },
+    heroImage: media('gallery-03.jpg', 1000, 1000, 'تصویر نمایشگاه مصالح'),
+    id: 'entry-ex-2',
+    metaDescription: 'نمایشگاه نمونهٔ مصالح.',
+    noindex: false,
+    publishedAt: '2025-07-10T09:00:00.000Z',
+    slug: 'brick-and-shadow',
+    status: 'published',
+    title: 'آجر و سایه — نمایشگاه نمونه',
+    updatedAt: '2025-07-10T09:00:00.000Z',
+  },
+  {
+    authorName: 'دفتر نمونه',
+    body: lexical('سند پیش‌نویس که نباید در خروجی عمومی دیده شود.'),
+    contentType: 'ct-exhibitions',
+    excerpt: 'پیش‌نویس.',
+    fieldValues: { isOpen: false, venue: 'نامشخص', year: 1405 },
+    id: 'entry-ex-draft',
+    noindex: true,
+    publishedAt: '2025-12-10T09:00:00.000Z',
+    slug: 'unpublished-exhibition',
+    status: 'draft',
+    title: 'نمایشگاه پیش‌نویس',
+    updatedAt: '2025-12-10T09:00:00.000Z',
+  },
+]
+
+export const FIXTURE_ENTRY_TERM_RELATIONS = [
+  { entry: 'entry-ex-1', id: 'etr-1', menuOrder: 1, taxonomy: 'tax-disciplines', term: 'term-spatial' },
+  { entry: 'entry-ex-2', id: 'etr-2', menuOrder: 1, taxonomy: 'tax-disciplines', term: 'term-material' },
+]
+
+export const FIXTURE_CONTENT_RELATIONS = [
+  {
+    fromEntry: 'entry-ex-1',
+    id: 'cr-1',
+    menuOrder: 1,
+    relationKind: 'related_projects',
+    targetCollection: 'posts',
+    targetPost: 'post-p1',
+  },
+  {
+    fromEntry: 'entry-ex-1',
+    id: 'cr-2',
+    menuOrder: 2,
+    relationKind: 'related_exhibitions',
+    targetCollection: 'content-entries',
+    targetEntry: 'entry-ex-2',
+  },
+]
+
 export const fixtureSite = (origin: string) => ({
   availableLocales: ['fa', 'en'],
   blocks: [
@@ -561,10 +852,21 @@ export const fixtureSite = (origin: string) => ({
   defaultLocale: 'fa',
   domain: new URL(origin).host,
   media: { basePath: '/api/media/file', origin },
+  menus: {
+    items: FIXTURE_MENUS.filter((menu) => menu.isActive).map((menu) => ({
+      id: menu.id,
+      location: menu.location,
+      locations: menu.locations,
+      name: menu.name,
+      slug: menu.slug,
+      updatedAt: menu.updatedAt,
+    })),
+    locations: ['header', 'footer'],
+  },
   name: 'استودیوی نمونه',
   slug: 'dev-fixtures',
   status: 'active',
-  store: { currency: 'IRT', paymentProvider: null },
+  store: { currency: 'IRT', paymentProvider: null, shippingEnabled: false },
   theme: { accent: '#000000', background: '#ffffff', foreground: '#000000', lineHeight: 1.8, primary: '#000000', radius: 'none' },
   themeRuntime: {
     bindings: {
@@ -577,6 +879,7 @@ export const fixtureSite = (origin: string) => ({
     },
     package: { key: 'dev-fixtures' },
     settings: { introAnimation: true, introDuration: 1200 },
+    settingsVersion: 1,
     theme: { key: 'dev-fixtures' },
   },
   type: 'portfolio',

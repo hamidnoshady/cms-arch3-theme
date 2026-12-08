@@ -72,6 +72,15 @@ type Dictionary = {
   contactDetailsMissing: string
   /** Distinct accessible name for an image with no editor-written description. */
   photoAt: (position: number, total: number) => string
+  comments: string
+  commentCount: (count: number) => string
+  reviewRating: (rating: number) => string
+  anonymousAuthor: string
+  details: string
+  taxonomyTerms: string
+  allItems: string
+  yes: string
+  no: string
 }
 
 const fa: Dictionary = {
@@ -138,6 +147,15 @@ const fa: Dictionary = {
   photoAt: (position, total) => `تصویر ${formatNumber(position, 'fa')} از ${formatNumber(total, 'fa')}`,
   startConversation: 'گفتگو را شروع کنیم',
   allEducation: 'همهٔ آموزش‌ها',
+  comments: 'دیدگاه‌ها',
+  commentCount: (count) => `${formatNumber(count, 'fa')} دیدگاه`,
+  reviewRating: (rating) => `امتیاز ${formatNumber(rating, 'fa')} از ${formatNumber(5, 'fa')}`,
+  anonymousAuthor: 'بازدیدکننده',
+  details: 'مشخصات',
+  taxonomyTerms: 'موضوعات',
+  allItems: 'همهٔ موارد',
+  yes: 'بله',
+  no: 'خیر',
 }
 
 const en: Dictionary = {
@@ -204,6 +222,15 @@ const en: Dictionary = {
   allEducation: 'All education',
   contactDetailsMissing: 'Contact details have not been published yet.',
   photoAt: (position, total) => `Photograph ${formatNumber(position, 'en')} of ${formatNumber(total, 'en')}`,
+  comments: 'Comments',
+  commentCount: (count) => (count === 1 ? '1 comment' : `${formatNumber(count, 'en')} comments`),
+  reviewRating: (rating) => `${formatNumber(rating, 'en')} / 5`,
+  anonymousAuthor: 'Reader',
+  details: 'Details',
+  taxonomyTerms: 'Topics',
+  allItems: 'All entries',
+  yes: 'Yes',
+  no: 'No',
 }
 
 const dictionaries: Record<Locale, Dictionary> = { en, fa }

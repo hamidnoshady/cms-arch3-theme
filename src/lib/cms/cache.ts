@@ -135,13 +135,25 @@ export const cachedCmsRead = async ({
 const strings = (values: unknown[] | undefined): string[] =>
   (values ?? []).filter((value): value is string => typeof value === 'string' && value.length > 0)
 
+const CUSTOM_CONTENT_SEGMENTS = new Set([
+  'content-entries',
+  'content-relations',
+  'content-type-definitions',
+  'entry-term-relations',
+  'taxonomy-definitions',
+  'taxonomy-terms',
+])
+
 const resourceForPath = (path: string): string => {
   const segment = path.split('?')[0]?.split('/').filter(Boolean)[1] ?? ''
   if (segment === 'pages') return 'page'
   if (segment === 'posts') return 'post'
   if (segment === 'products') return 'product'
   if (segment === 'categories') return 'category'
-  if (segment === 'header' || segment === 'footer') return 'navigation'
+  if (segment === 'header' || segment === 'footer' || segment === 'menus') return 'navigation'
+  if (segment === 'redirects') return 'redirect'
+  if (segment === 'comments') return 'comment'
+  if (CUSTOM_CONTENT_SEGMENTS.has(segment)) return 'custom-content'
   if (segment === 'theme' || segment === 'store' || segment === 'site') return 'branding'
   return segment
 }
@@ -152,13 +164,27 @@ const resourceName = (value: string): string => {
   return normalized.endsWith('s') ? normalized.slice(0, -1) : normalized
 }
 
+const CUSTOM_CONTENT_RESOURCES = new Set([
+  'content-entry',
+  'content-relation',
+  'content-type-definition',
+  'custom-content',
+  'entry-term-relation',
+  'taxonomy-definition',
+  'taxonomy-term',
+])
+
 const semanticResources = (values: string[]): Set<string> => {
   const resources = new Set<string>()
   for (const value of values) {
     for (const part of value.split(/[:/]/u)) {
       const resource = resourceName(part)
-      if (['page', 'post', 'product', 'category', 'navigation', 'branding', 'theme-setting', 'site'].includes(resource)) {
-        resources.add(resource === 'theme-setting' || resource === 'site' ? 'branding' : resource)
+      if (['page', 'post', 'product', 'category', 'navigation', 'branding', 'theme-setting', 'site', 'redirect', 'comment', 'menu'].includes(resource)) {
+        if (resource === 'theme-setting' || resource === 'site') resources.add('branding')
+        else if (resource === 'menu') resources.add('navigation')
+        else resources.add(resource)
+      } else if (CUSTOM_CONTENT_RESOURCES.has(resource)) {
+        resources.add('custom-content')
       }
     }
   }

@@ -23,7 +23,7 @@
     "mock:cms": "node --experimental-strip-types scripts/mock-cms.mjs",
     "a11y": "node scripts/a11y-audit.mjs",
     "screenshots": "node scripts/screenshots.mjs",
-    "vendor:build": "tsc -p vendor/site-runtime/tsconfig.json",
+    "vendor:build": "tsc -p vendor/site-runtime/tsconfig.json && node -e \"const fs=require('fs'),p='node_modules/@eshobe/site-runtime';if(fs.existsSync(p)&&!fs.lstatSync(p).isSymbolicLink())fs.cpSync('vendor/site-runtime/dist',p+'/dist',{recursive:true})\"",
     "audit": "node scripts/a11y-audit.mjs && node scripts/interaction-audit.mjs"
   },
   "dependencies": {

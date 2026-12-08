@@ -45,6 +45,28 @@ describe('public read policy', () => {
     expect(params.get('locale')).toBe('en')
   })
 
+  it('pins menus to active, comments to approved, and content-entries to published', () => {
+    const menus = new URLSearchParams(
+      publicReadSearch('?where[isActive][equals]=false&where[slug][equals]=primary', 'menus').slice(1),
+    )
+    expect(menus.getAll('where[isActive][equals]')).toEqual(['true'])
+    expect(menus.get('where[slug][equals]')).toBe('primary')
+
+    const comments = new URLSearchParams(
+      publicReadSearch('?where[status][equals]=pending&where[or][0][status][equals]=spam&limit=20', 'comments').slice(1),
+    )
+    expect(comments.getAll('where[status][equals]')).toEqual(['approved'])
+    expect(comments.get('where[or][0][status][equals]')).toBeNull()
+    expect(comments.get('limit')).toBe('20')
+
+    const entries = new URLSearchParams(
+      publicReadSearch('?draft=true&where[status][equals]=draft&where[slug][equals]=exhibit-1', 'content-entries').slice(1),
+    )
+    expect(entries.get('draft')).toBeNull()
+    expect(entries.getAll('where[status][equals]')).toEqual(['published'])
+    expect(entries.get('where[slug][equals]')).toBe('exhibit-1')
+  })
+
   it('does not add a `_status` filter to collections that have none', () => {
     expect(publicReadSearch('?draft=true&limit=2', 'products')).toBe('?limit=2')
     expect(publicReadSearch('', 'header')).toBe('')
@@ -60,6 +82,54 @@ describe('public read policy', () => {
     const url = new URL(seen[0]!.url)
     expect(url.searchParams.get('draft')).toBeNull()
     expect(url.searchParams.get('where[_status][equals]')).toBe('published')
+  })
+
+  it('allows read-only GET on new CMS collections and slot prefix while refusing POST writes', async () => {
+    const getCases: string[][] = [
+      ['menus'],
+      ['comments'],
+      ['content-entries'],
+      ['content-type-definitions'],
+      ['taxonomy-definitions'],
+      ['taxonomy-terms'],
+      ['entry-term-relations'],
+      ['content-relations'],
+      ['slot', 'home'],
+    ]
+    for (const path of getCases) {
+      const response = await proxyGet(
+        new Request(`https://customer.example/api/${path.join('/')}`, { headers: { host: 'customer.example' } }),
+        context(path),
+      )
+      expect(response.status, path.join('/')).toBe(200)
+    }
+
+    for (const path of [['menus'], ['comments'], ['content-entries'], ['slot', 'home']]) {
+      const write = await proxyPost(
+        new Request(`https://customer.example/api/${path.join('/')}`, { body: '{}', method: 'POST' }),
+        context(path),
+      )
+      expect(write.status, `POST ${path.join('/')}`).toBe(405)
+    }
+  })
+
+  it('strips authorEmail from relayed /api/comments responses', async () => {
+    vi.stubGlobal('fetch', async () =>
+      new Response(
+        JSON.stringify({
+          docs: [{ authorEmail: 'private@example.com', authorName: 'Reader', id: 'c1', status: 'approved' }],
+        }),
+        { headers: { 'content-type': 'application/json' }, status: 200 },
+      ),
+    )
+    const response = await proxyGet(
+      new Request('https://pii-check.example/api/comments?limit=7', { headers: { host: 'pii-check.example' } }),
+      context(['comments']),
+    )
+    const body = await response.text()
+    expect(body).toContain('Reader')
+    expect(body).not.toContain('authorEmail')
+    expect(body).not.toContain('private@example.com')
   })
 
   it('refuses content writes through the key and still relays checkout', async () => {

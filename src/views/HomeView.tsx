@@ -2,9 +2,8 @@ import type { Metadata } from 'next'
 
 import { HomeStage } from '@/components/home/HomeStage'
 import { StateView } from '@/views/StateView'
-import { getHeader } from '@/lib/cms/endpoints'
 import { loadPageContext } from '@/lib/cms/pageContext'
-import { navLinks } from '@/lib/routing/nav'
+import { getHeaderNavLinks } from '@/lib/theme/chrome'
 import { THEME_ROUTES } from '@/lib/routing/paths'
 import { metadataFor } from '@/lib/seo/metadata'
 import { switchTargetsForPath } from '@/lib/seo/translations'
@@ -36,8 +35,7 @@ export const HomeView = async ({ locale }: { locale: Locale }) => {
   if (!outcome.ok) return <StateView locale={locale} outcome={outcome} />
   const ctx = outcome.ctx
 
-  const header = await getHeader(locale, ctx.draft)
-  const links = await navLinks(header?.navItems, ctx, '/')
+  const links = await getHeaderNavLinks(ctx, '/')
   const settings = ctx.site.themeRuntime?.settings ?? {}
   const branding = ctx.site.branding
   const t = dictionary(locale)

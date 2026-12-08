@@ -16,10 +16,16 @@ export const dynamic = 'force-dynamic'
  */
 const ALLOWED_EXACT = new Set([
   'categories',
+  'comments',
+  'content-entries',
+  'content-relations',
+  'content-type-definitions',
+  'entry-term-relations',
   'footer',
   'forms',
   'header',
   'media',
+  'menus',
   'pages',
   'posts',
   'products',
@@ -27,10 +33,12 @@ const ALLOWED_EXACT = new Set([
   'search',
   'site',
   'store',
+  'taxonomy-definitions',
+  'taxonomy-terms',
   'theme',
 ])
 
-const ALLOWED_PREFIXES = ['checkout', 'media/file', 'payments']
+const ALLOWED_PREFIXES = ['checkout', 'media/file', 'payments', 'slot']
 const FORWARDED_METHODS = new Set(['GET', 'HEAD', 'POST'])
 
 /**
@@ -200,10 +208,36 @@ const forward = async (request: Request, segments: string[]): Promise<Response> 
       })
     : await load()
 
-  return new NextResponse(request.method === 'HEAD' ? null : upstream.body, {
+  const responseBody =
+    request.method === 'HEAD'
+      ? null
+      : segments[0] === 'comments' && upstream.status >= 200 && upstream.status < 300
+        ? stripCommentPii(upstream.body)
+        : upstream.body
+
+  return new NextResponse(responseBody, {
     headers: upstream.headers,
     status: upstream.status,
   })
+}
+
+const stripCommentPii = (body: string): string => {
+  try {
+    const parsed = JSON.parse(body) as { docs?: Record<string, unknown>[] } & Record<string, unknown>
+    if (Array.isArray(parsed.docs)) {
+      for (const doc of parsed.docs) {
+        if (doc && typeof doc === 'object') delete doc.authorEmail
+      }
+      return JSON.stringify(parsed)
+    }
+    if (parsed && typeof parsed === 'object') {
+      delete parsed.authorEmail
+      return JSON.stringify(parsed)
+    }
+  } catch {
+    // Non-JSON payload passes through unchanged.
+  }
+  return body
 }
 
 type Context = { params: Promise<{ path?: string[] }> }

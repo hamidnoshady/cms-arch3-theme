@@ -46,7 +46,9 @@ const BUILD_PACKS = new Set(['dockercompose', 'dockerfile', 'nixpacks', 'static'
 const SITE_TYPES = new Set(['business', 'portfolio', 'store'])
 const ENV_SOURCES = new Set(['platform', 'tenant'])
 const SLOT_TYPES = new Set(['page', 'post', 'category', 'form', 'media'])
-const SETTING_TYPES = new Set(['boolean', 'number', 'select', 'text'])
+const SETTING_TYPES = new Set(['boolean', 'color', 'number', 'responsiveFontSize', 'select', 'text'])
+const SETTING_CATEGORIES = new Set(['advanced', 'colors', 'layout', 'motion', 'navigation', 'typography'])
+const SECTION_KEY = /^[a-z][a-zA-Z0-9-]{0,31}$/
 const SAFE_COMMAND = /^(?:pnpm|npm|yarn|bun|node|npx|next|vite|astro|nuxt|remix|gatsby|serve)(?:\s+[A-Za-z0-9@._:/=,+-]+)*$/
 const SCHEMA_KEY = /^[a-z][A-Za-z0-9]{0,63}$/
 const COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
@@ -150,13 +152,53 @@ describe('eshobe.theme.json', () => {
   })
 
   it('keeps settings and content slots in step with the code', () => {
-    const settings = manifest.settings as Record<string, { type: string }>
+    const settings = manifest.settings as Record<
+      string,
+      {
+        advanced?: boolean
+        category?: string
+        default?: unknown
+        locales?: string[]
+        max?: number
+        min?: number
+        section?: string
+        step?: number
+        type: string
+        unit?: string
+      }
+    >
     expect(Array.isArray(settings)).toBe(false)
+    expect(Object.keys(settings).length).toBeLessThanOrEqual(50)
     for (const [key, setting] of Object.entries(settings)) {
       // `homeMenuLayout` is read by HomeView (kept out of the shared set above).
       expect(SETTINGS_READ_BY_CODE.has(key) || key === 'homeMenuLayout', `${key} is declared but unread`).toBe(true)
       expect(SCHEMA_KEY.test(key)).toBe(true)
       expect(SETTING_TYPES.has(setting.type)).toBe(true)
+      if (setting.category !== undefined) {
+        expect(SETTING_CATEGORIES.has(setting.category), `${key} invalid category ${setting.category}`).toBe(true)
+      }
+      if (setting.section !== undefined) {
+        expect(SECTION_KEY.test(setting.section), `${key} invalid section ${setting.section}`).toBe(true)
+      }
+      if (setting.advanced !== undefined) {
+        expect(typeof setting.advanced).toBe('boolean')
+      }
+      if (setting.type === 'responsiveFontSize') {
+        expect(setting.unit).toBe('px')
+        expect(typeof setting.min).toBe('number')
+        expect(typeof setting.max).toBe('number')
+        expect(setting.min!).toBeLessThan(setting.max!)
+        expect(typeof setting.step).toBe('number')
+        expect(setting.step!).toBeGreaterThanOrEqual(0.5)
+        expect(setting.step!).toBeLessThanOrEqual(50)
+        const def = setting.default as Record<string, number>
+        expect(typeof def?.desktop).toBe('number')
+        expect(def.desktop).toBeGreaterThanOrEqual(setting.min!)
+        expect(def.desktop).toBeLessThanOrEqual(setting.max!)
+        if (setting.locales !== undefined) {
+          expect(setting.locales.every((loc) => loc === 'fa' || loc === 'en')).toBe(true)
+        }
+      }
     }
     const keys = new Set<string>()
     for (const slot of manifest.contentSlots as { key: string; required: boolean; type: string }[]) {
@@ -175,9 +217,10 @@ describe('eshobe.theme.json', () => {
   it('places every setting: look-and-feel in «طراحی سایت», the rest on «تنظیمات پوسته»', () => {
     // The CMS rule for every theme: a setting is one click from the sidebar. `design`
     // renders inside Site design, `general` on the top-level theme-settings page.
-    const settings = manifest.settings as Record<string, { group?: string }>
+    const settings = manifest.settings as Record<string, { category?: string; group?: string }>
     for (const [key, setting] of Object.entries(settings)) {
       expect(['design', 'general'], `${key} needs a group`).toContain(setting.group)
+      expect(SETTING_CATEGORIES.has(String(setting.category)), `${key} needs a valid category`).toBe(true)
     }
     const general = Object.entries(settings)
       .filter(([, setting]) => setting.group === 'general')

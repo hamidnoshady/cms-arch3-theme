@@ -41,7 +41,7 @@ export const SiteHeader = ({
           <nav aria-label={t.menuTitle} className="navbar__nav hidden md:flex">
             <ul className="navbar__list">
               {links.map((link) => (
-                <li key={link.href}>
+                <li className={link.children && link.children.length > 0 ? 'group relative' : undefined} key={link.href}>
                   <Link
                     aria-current={link.current ? 'page' : undefined}
                     className={link.current ? 'nav-link active-underline' : 'nav-link'}
@@ -51,6 +51,23 @@ export const SiteHeader = ({
                   >
                     {link.label}
                   </Link>
+                  {link.children && link.children.length > 0 ? (
+                    <ul className="pointer-events-none invisible absolute start-0 top-full z-30 min-w-[12rem] border border-line-structural bg-surface py-2 opacity-0 transition-opacity duration-150 group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:visible group-hover:opacity-100">
+                      {link.children.map((child) => (
+                        <li key={child.href}>
+                          <Link
+                            aria-current={child.current ? 'page' : undefined}
+                            className="type-nav block px-4 py-2 hover:bg-ink hover:text-surface focus-visible:bg-ink focus-visible:text-surface"
+                            href={child.href}
+                            rel={child.external ? 'noreferrer' : undefined}
+                            target={child.newTab ? '_blank' : undefined}
+                          >
+                            {child.label}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </li>
               ))}
             </ul>

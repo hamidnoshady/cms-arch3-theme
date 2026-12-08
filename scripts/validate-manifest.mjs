@@ -51,6 +51,69 @@ if (!manifest.showcase || typeof manifest.showcase !== 'object') {
 if (!manifest.proxiesApi) fail('proxiesApi must be true for direct/Coolify deployments')
 if (!manifest.settings || Array.isArray(manifest.settings) || typeof manifest.settings !== 'object') {
   fail('settings must be an object keyed by setting name')
+} else {
+  const entries = Object.entries(manifest.settings)
+  if (entries.length > 50) fail(`settings exceeds 50-entry limit (${entries.length})`)
+  const SETTING_TYPES = new Set(['boolean', 'number', 'select', 'text', 'responsiveFontSize'])
+  const CATEGORIES = new Set(['typography', 'colors', 'layout', 'navigation', 'motion', 'advanced'])
+  const SECTION_RE = /^[a-z][a-zA-Z0-9-]{0,31}$/
+  const KEY_RE = /^[a-z][A-Za-z0-9]{0,63}$/
+  const ALLOWED_LOCALES = new Set(['fa', 'en'])
+  const ALLOWED_BREAKPOINTS = new Set(['desktop', 'tablet', 'mobile'])
+
+  for (const [key, setting] of entries) {
+    if (!KEY_RE.test(key)) fail(`setting key ${key} is invalid`)
+    if (!setting || typeof setting !== 'object' || !SETTING_TYPES.has(setting.type)) {
+      fail(`setting ${key} has unsupported type ${String(setting?.type)}`)
+      continue
+    }
+    if (setting.category !== undefined && !CATEGORIES.has(setting.category)) {
+      fail(`setting ${key} has unknown category ${String(setting.category)}`)
+    }
+    if (setting.section !== undefined && (typeof setting.section !== 'string' || !SECTION_RE.test(setting.section))) {
+      fail(`setting ${key} has invalid section ${String(setting.section)}`)
+    }
+    if (setting.advanced !== undefined && typeof setting.advanced !== 'boolean') {
+      fail(`setting ${key}.advanced must be boolean`)
+    }
+    if (setting.type === 'responsiveFontSize') {
+      if (setting.unit !== undefined && setting.unit !== 'px') {
+        fail(`setting ${key}.unit must be "px"`)
+      }
+      if (typeof setting.min !== 'number' || typeof setting.max !== 'number' || setting.min >= setting.max) {
+        fail(`setting ${key} requires numeric min < max`)
+      }
+      const step = setting.step ?? 1
+      if (typeof step !== 'number' || step < 0.5 || step > 50) {
+        fail(`setting ${key}.step must be between 0.5 and 50`)
+      }
+      if (!setting.default || typeof setting.default !== 'object' || Array.isArray(setting.default)) {
+        fail(`setting ${key}.default must be an object with desktop px`)
+      } else {
+        for (const bp of Object.keys(setting.default)) {
+          if (!ALLOWED_BREAKPOINTS.has(bp)) fail(`setting ${key}.default has unknown breakpoint ${bp}`)
+        }
+        if (typeof setting.default.desktop !== 'number') {
+          fail(`setting ${key}.default.desktop is required`)
+        }
+        for (const bp of ['desktop', 'tablet', 'mobile']) {
+          const val = setting.default[bp]
+          if (val === undefined) continue
+          if (typeof val !== 'number' || !Number.isFinite(val) || val < setting.min || val > setting.max) {
+            fail(`setting ${key}.default.${bp} (${val}) out of bounds [${setting.min}, ${setting.max}]`)
+          }
+        }
+      }
+      if (setting.locales !== undefined) {
+        if (!Array.isArray(setting.locales) || setting.locales.some((loc) => !ALLOWED_LOCALES.has(loc))) {
+          fail(`setting ${key}.locales must be a subset of ["fa", "en"]`)
+        }
+      }
+      if (setting.options !== undefined) {
+        fail(`setting ${key} (responsiveFontSize) must not declare options`)
+      }
+    }
+  }
 }
 
 if (process.exitCode) process.exit(process.exitCode)

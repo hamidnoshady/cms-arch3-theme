@@ -3,11 +3,13 @@ import { notFound, redirect } from 'next/navigation'
 
 import { ContentContainer } from '@/components/design/Container'
 import { RichText } from '@/components/blocks/RichText'
+import { CommentsSection } from '@/components/comments/CommentsSection'
 import { SectionNav } from '@/components/navigation/SectionNav'
 import { FramedMedia } from '@/components/media/CmsImage'
 import { ProjectCard, ProjectFacts } from '@/components/projects/ProjectCard'
 import { loadPageContext } from '@/lib/cms/pageContext'
 import { getPostContext, localizedPostHref } from '@/lib/cms/content'
+import { getCommentsForTarget } from '@/lib/cms/endpoints'
 import { breadcrumbsFor } from '@/lib/routing/breadcrumbs'
 import { projectPath } from '@/lib/routing/paths'
 import { resolveLocaleRoute } from '@/lib/routing/resolve'
@@ -22,7 +24,7 @@ import { documentLanguages } from '@/lib/seo/translations'
 
 /**
  * Project detail: breadcrumbs, title, **real** facts only, controlled hero ratio,
- * the rich-text narrative and related projects.
+ * the rich-text narrative, optional approved comments, and related projects.
  *
  * The facts block renders solely from `posts.projectMetadata` fields the CMS returned.
  * There is no fallback that guesses a location or a year from the prose.
@@ -67,6 +69,9 @@ export const ProjectDetailView = async ({ locale, slug }: { locale: Locale; slug
     redirect(await localizedPostHref(post, ctx))
   }
 
+  // Only query approved comments for published targets.
+  const comments = post._status !== 'draft' ? await getCommentsForTarget('posts', post.id, locale) : []
+
   // A long project (several parts, named sets of renders) gets in-page navigation.
   const outline = contentOutline(post.content as never).map(({ id, label, level }) => ({ id, label, level }))
 
@@ -85,7 +90,6 @@ export const ProjectDetailView = async ({ locale, slug }: { locale: Locale; slug
       crumbs={crumbs}
       currentPath={projectPath(slug)}
       label={t.breadcrumb}
-     
       switchDoc={{ id: post.id, kind: 'post', pathFor: projectPath }}
     >
       <ContentContainer>
@@ -106,6 +110,8 @@ export const ProjectDetailView = async ({ locale, slug }: { locale: Locale; slug
       </ContentContainer>
 
       {outline.length >= 3 ? <SectionNav items={outline} label={t.sections} locale={locale} /> : null}
+
+      <CommentsSection comments={comments} context={ctx} />
 
       {related.length > 0 ? (
         <ContentContainer>

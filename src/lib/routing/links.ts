@@ -4,9 +4,20 @@ import { pagePath } from '@/lib/runtime'
 
 import type { SiteContext } from '@/lib/cms/context'
 import { getSectionRef, localizedPostHref } from '@/lib/cms/content'
-import { getPageById, getPostById, getPostsByIds } from '@/lib/cms/endpoints'
-import type { PageDoc } from '@/lib/cms/types'
+import {
+  getCategories,
+  getContentEntryById,
+  getContentTypeDefinitions,
+  getPageById,
+  getPostById,
+  getPostsByIds,
+  getTaxonomyDefinitions,
+  getTaxonomyTerms,
+} from '@/lib/cms/endpoints'
+import type { ContentTypeDefinitionDoc, PageDoc, TaxonomyDefinitionDoc } from '@/lib/cms/types'
+import { mediaUrl } from '@/lib/utils/media'
 
+import { customContentEntryPath, taxonomyTermPath } from './customContent'
 import { href } from './locale'
 import { THEME_ROUTES } from './paths'
 import { safeCustomUrl } from './safeUrl'
@@ -23,6 +34,8 @@ export { safeCustomUrl } from './safeUrl'
  *   that document's canonical theme URL in the current locale, with the locale prefix
  *   applied exactly once. A page bound to a section slot lands on the section's fixed
  *   route (`/about`), never on its editable slug.
+ * - Supports `pages`, `posts`, `categories`, `content-entries`, `taxonomy-terms`, and
+ *   `media` (for `menus` items as well as `header`/`footer` singletons).
  * - A **custom URL** is validated: `http(s)`, `mailto` and `tel` are the only schemes;
  *   anything else (`javascript:`, `data:` …) is refused. Local paths are normalised,
  *   and an unprefixed one is placed in the current locale's tree. Fragments (`#…`) and
@@ -80,7 +93,59 @@ const boundPageHref = (id: string, ctx: SiteContext): null | string => {
   return null
 }
 
-/** One document reference (`pages`/`posts`, id or populated) → its localized URL. */
+const categoryHref = async (id: string, ctx: SiteContext): Promise<null | string> => {
+  const categories = await getCategories(ctx.locale, ctx.draft).catch(() => [])
+  const category = categories.find((entry) => String(entry.id) === id)
+  if (!category) return null
+  for (const [section, route] of [
+    ['projects', THEME_ROUTES.projects],
+    ['education', THEME_ROUTES.education],
+    ['blog', THEME_ROUTES.blog],
+  ] as const) {
+    const ref = getSectionRef(section, ctx)
+    if ((ref.by === 'binding' && ref.id === String(category.id)) || (ref.by === 'slug' && ref.slug === category.slug)) {
+      return href(route, ctx.locale, ctx.site)
+    }
+  }
+  return href(`${THEME_ROUTES.projects}?category=${encodeURIComponent(category.slug)}`, ctx.locale, ctx.site)
+}
+
+const contentEntryHref = async (id: string, ctx: SiteContext): Promise<null | string> => {
+  const entry = await getContentEntryById(id, ctx.locale, ctx.draft)
+  if (!entry) return null
+  let typeDef: ContentTypeDefinitionDoc | undefined
+  if (entry.contentType && typeof entry.contentType === 'object' && 'key' in entry.contentType) {
+    typeDef = entry.contentType
+  } else {
+    const typeId = idOf(entry.contentType)
+    if (typeId) {
+      const definitions = await getContentTypeDefinitions(ctx.locale)
+      typeDef = definitions.find((def) => String(def.id) === typeId)
+    }
+  }
+  if (!typeDef) return null
+  return href(customContentEntryPath(typeDef, entry), ctx.locale, ctx.site)
+}
+
+const taxonomyTermHref = async (id: string, ctx: SiteContext): Promise<null | string> => {
+  const terms = await getTaxonomyTerms(ctx.locale, { limit: 1, where: { id: { equals: id } } })
+  const term = terms[0]
+  if (!term) return null
+  let taxDef: TaxonomyDefinitionDoc | undefined
+  if (term.taxonomy && typeof term.taxonomy === 'object' && 'key' in term.taxonomy) {
+    taxDef = term.taxonomy
+  } else {
+    const taxId = idOf(term.taxonomy)
+    if (taxId) {
+      const taxonomies = await getTaxonomyDefinitions(ctx.locale)
+      taxDef = taxonomies.find((def) => String(def.id) === taxId)
+    }
+  }
+  if (!taxDef) return null
+  return href(taxonomyTermPath(taxDef, term), ctx.locale, ctx.site)
+}
+
+/** One document reference (`pages`/`posts`/`categories`/`content-entries`/`taxonomy-terms`/`media`) → its localized URL. */
 export const referenceHref = async (
   reference: LinkInput['reference'],
   ctx: SiteContext,
@@ -90,6 +155,18 @@ export const referenceHref = async (
   if (reference.relationTo === 'posts') {
     const post = await getPostById(id, ctx.locale, ctx.draft)
     return post ? localizedPostHref(post, ctx) : null
+  }
+  if (reference.relationTo === 'categories') {
+    return categoryHref(id, ctx)
+  }
+  if (reference.relationTo === 'content-entries') {
+    return contentEntryHref(id, ctx)
+  }
+  if (reference.relationTo === 'taxonomy-terms') {
+    return taxonomyTermHref(id, ctx)
+  }
+  if (reference.relationTo === 'media') {
+    return mediaUrl(reference.value as never, ctx.site.media.origin)
   }
   if (reference.relationTo && reference.relationTo !== 'pages') return null
   const bound = boundPageHref(id, ctx)

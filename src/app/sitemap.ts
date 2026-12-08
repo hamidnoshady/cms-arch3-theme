@@ -1,12 +1,20 @@
 import type { MetadataRoute } from 'next'
 
-import { getCategories, getPages, getPosts, getSiteOrNull } from '@/lib/cms/endpoints'
+import {
+  getCategories,
+  getContentEntries,
+  getContentTypeDefinitions,
+  getPages,
+  getPosts,
+  getSiteOrNull,
+} from '@/lib/cms/endpoints'
 import { cmsEnv } from '@/lib/cms/client'
-import { categorySubtree, resolveSectionRef } from '@/lib/theme/sections'
+import { customContentArchivePath, customContentEntryPath } from '@/lib/routing/customContent'
 import { href } from '@/lib/routing/locale'
-import { pagePath } from '@/lib/runtime'
 import { articlePath, educationEntryPath, projectPath, THEME_ROUTES } from '@/lib/routing/paths'
-import type { CategoryDoc, Locale, SiteDescriptor } from '@/lib/cms/types'
+import { pagePath } from '@/lib/runtime'
+import { categorySubtree, resolveSectionRef } from '@/lib/theme/sections'
+import type { CategoryDoc, ContentEntryDoc, ContentTypeDefinitionDoc, Locale, SiteDescriptor } from '@/lib/cms/types'
 
 export const revalidate = 300
 
@@ -27,9 +35,9 @@ const idOf = (value: unknown): null | string => {
  *
  * Only URLs that really exist are emitted: documents are read with
  * `fallbackLocale=false`, so an untranslated page does not advertise a URL that would
- * 404, and `hreflang` alternates are added only for locales where the document exists.
- * Projects/education entries are placed on their canonical section route rather than on
- * the CMS's reserved `/posts/<slug>`.
+ * 404. Projects/education entries are placed on their canonical section route rather than
+ * on the CMS's reserved `/posts/<slug>`. Custom content type archives (`hasArchive !== false`)
+ * and published custom content entries (excluding `noindex: true`) are included too.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (process.env.ESHOBE_SHOWCASE === 'true') return []
@@ -61,15 +69,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   }
 
-  const [pages, posts, categories] = await Promise.all([
+  const [pages, posts, categories, customByLocale] = await Promise.all([
     readAll('pages', site, locales, ['id', 'slug', 'updatedAt']),
     readAll('posts', site, locales, ['id', 'slug', 'categories', 'updatedAt']),
     safeCategories(site),
+    readCustomContent(locales),
   ])
 
-  // Sections follow the site's bindings (the same rule the routes use), so a post is
-  // listed on the route that actually renders it: a project at `/projects/<slug>`, an
-  // education entry at `/education/<slug>`, everything else at `/blog/<slug>`.
   const subtreeOf = (section: 'education' | 'projects'): Set<string> => {
     const ref = resolveSectionRef(section, site.themeRuntime?.bindings)
     const root =
@@ -92,7 +98,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   for (const locale of locales) {
     for (const page of pages[locale] ?? []) {
-      // Section pages live on their fixed routes (listed above), whatever their slug.
       if (SECTION_SLUGS.has(page.slug) || page.slug === 'home' || (page.id && boundPageIds.has(page.id))) continue
       entries.push({
         changeFrequency: 'monthly',
@@ -113,6 +118,31 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         url: `${origin}${href(path, locale, site)}`,
       })
     }
+
+    const custom = customByLocale[locale]
+    if (custom) {
+      const typeById = new Map(custom.types.map((def) => [String(def.id), def]))
+      for (const def of custom.types) {
+        if (def.hasArchive === false) continue
+        entries.push({
+          changeFrequency: 'weekly',
+          lastModified: def.updatedAt ? new Date(def.updatedAt) : undefined,
+          priority: 0.7,
+          url: `${origin}${href(customContentArchivePath(def), locale, site)}`,
+        })
+      }
+      for (const entry of custom.entries) {
+        if (entry.noindex) continue
+        const typeId = idOf(entry.contentType)
+        const def = typeId ? typeById.get(typeId) : undefined
+        if (!def) continue
+        entries.push({
+          changeFrequency: 'monthly',
+          lastModified: entry.updatedAt ? new Date(entry.updatedAt) : undefined,
+          url: `${origin}${href(customContentEntryPath(def, entry), locale, site)}`,
+        })
+      }
+    }
   }
 
   void env
@@ -125,6 +155,26 @@ const safeCategories = async (site: SiteDescriptor): Promise<CategoryDoc[]> => {
   } catch {
     return []
   }
+}
+
+const readCustomContent = async (
+  locales: Locale[],
+): Promise<Partial<Record<Locale, { entries: ContentEntryDoc[]; types: ContentTypeDefinitionDoc[] }>>> => {
+  const out: Partial<Record<Locale, { entries: ContentEntryDoc[]; types: ContentTypeDefinitionDoc[] }>> = {}
+  for (const locale of locales) {
+    try {
+      const types = await getContentTypeDefinitions(locale)
+      if (types.length === 0) {
+        out[locale] = { entries: [], types: [] }
+        continue
+      }
+      const entriesRes = await getContentEntries(locale, { depth: 0, limit: 500 })
+      out[locale] = { entries: entriesRes.docs, types }
+    } catch {
+      out[locale] = { entries: [], types: [] }
+    }
+  }
+  return out
 }
 
 type SlimDoc = { categories?: unknown[]; id?: string; slug: string; updatedAt?: null | string }
@@ -159,4 +209,3 @@ const readAll = async (
   }
   return out
 }
-

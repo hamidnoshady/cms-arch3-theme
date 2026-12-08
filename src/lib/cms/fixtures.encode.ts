@@ -1,11 +1,20 @@
 import {
   FIXTURE_CATEGORIES,
-  FIXTURE_ORIGIN_FALLBACK,
+  FIXTURE_COMMENTS,
+  FIXTURE_CONTENT_ENTRIES,
+  FIXTURE_CONTENT_RELATIONS,
+  FIXTURE_CONTENT_TYPES,
+  FIXTURE_ENTRY_TERM_RELATIONS,
   FIXTURE_FOOTER,
   FIXTURE_FORM,
   FIXTURE_HEADER,
+  FIXTURE_MENUS,
+  FIXTURE_ORIGIN_FALLBACK,
   FIXTURE_PAGES,
   FIXTURE_POSTS,
+  FIXTURE_REDIRECTS,
+  FIXTURE_TAXONOMIES,
+  FIXTURE_TAXONOMY_TERMS,
   fixtureSite,
 } from './fixtures.data'
 import type { QueryParams } from './client'
@@ -34,7 +43,8 @@ const idOf = (value: unknown): null | string => {
   return null
 }
 
-const idsOf = (value: unknown): string[] => (Array.isArray(value) ? value.map(idOf).filter((id): id is string => Boolean(id)) : [])
+const idsOf = (value: unknown): string[] =>
+  Array.isArray(value) ? value.map(idOf).filter((id): id is string => Boolean(id)) : []
 
 type Doc = Record<string, unknown>
 
@@ -46,6 +56,16 @@ type Doc = Record<string, unknown>
 const asBoolean = (value: unknown): boolean =>
   value === true || value === 'true' || value === 1 || value === '1'
 
+const matchesEquals = (value: unknown, expected: unknown): boolean => {
+  if (value === expected) return true
+  if (typeof value === 'boolean' && (expected === 'true' || expected === 'false')) {
+    return value === asBoolean(expected)
+  }
+  const valueId = idOf(value)
+  if (valueId !== null && valueId === idOf(expected)) return true
+  return false
+}
+
 const matchesClause = (doc: Doc, clause: Doc): boolean =>
   Object.entries(clause).every(([field, condition]) => {
     if (field === 'and') return Array.isArray(condition) && condition.every((entry) => matchesClause(doc, entry as Doc))
@@ -55,8 +75,8 @@ const matchesClause = (doc: Doc, clause: Doc): boolean =>
     const operator = condition as Record<string, unknown>
     const value = doc[field]
 
-    if ('equals' in operator) return value === operator.equals
-    if ('not_equals' in operator) return value !== operator.not_equals
+    if ('equals' in operator) return matchesEquals(value, operator.equals)
+    if ('not_equals' in operator) return !matchesEquals(value, operator.not_equals)
     if ('in' in operator) {
       const wanted = operator.in as unknown[]
       const present = Array.isArray(value) ? idsOf(value) : [idOf(value)]
@@ -108,14 +128,12 @@ const list = (docs: Doc[], params: QueryParams, sort?: (a: Doc, b: Doc) => numbe
 const byPublished = (a: Doc, b: Doc): number =>
   String(b.publishedAt ?? '').localeCompare(String(a.publishedAt ?? ''))
 
+const bySubmittedAsc = (a: Doc, b: Doc): number =>
+  String(a.submittedAt ?? '').localeCompare(String(b.submittedAt ?? ''))
+
 /** Simulates the documented REST responses for the paths this theme calls. */
 export type FixtureMode = 'empty' | 'holding' | 'ok' | (string & {})
 
-/**
- * Modes are composable: `--mode holding,nologo` renders a suspended site whose branding
- * has no logo at all. That lets one mock instance answer a whole QA scenario
- * (`docs/QA.md`) instead of needing a stack per edge case.
- */
 const modeSet = (mode: FixtureMode): Set<string> =>
   new Set(
     String(mode ?? 'ok')
@@ -124,12 +142,10 @@ const modeSet = (mode: FixtureMode): Set<string> =>
       .filter(Boolean),
   )
 
-/** Deliberately long, realistic labels used to prove no navigation row can overflow. */
 const LONG_LABEL_SUFFIX = ' و بررسی‌های تکمیلی دفتر در مقیاس شهری'
 
 const KEY_STRETCH_KEYS = new Set(['label', 'placeholder', 'title'])
 
-/** Recursively lengthens the same fields a real tenant could put a long string in. */
 const stretch = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(stretch)
   if (value && typeof value === 'object') {
@@ -142,6 +158,27 @@ const stretch = (value: unknown): unknown => {
   }
   return value
 }
+
+const populateEntryTermRelations = () =>
+  FIXTURE_ENTRY_TERM_RELATIONS.map((rel) => ({
+    ...rel,
+    entry: FIXTURE_CONTENT_ENTRIES.find((item) => item.id === rel.entry) ?? rel.entry,
+    taxonomy: FIXTURE_TAXONOMIES.find((item) => item.id === rel.taxonomy) ?? rel.taxonomy,
+    term: FIXTURE_TAXONOMY_TERMS.find((item) => item.id === rel.term) ?? rel.term,
+  }))
+
+const populateContentRelations = () =>
+  FIXTURE_CONTENT_RELATIONS.map((rel) => ({
+    ...rel,
+    targetEntry:
+      'targetEntry' in rel && rel.targetEntry
+        ? (FIXTURE_CONTENT_ENTRIES.find((item) => item.id === rel.targetEntry) ?? rel.targetEntry)
+        : undefined,
+    targetPost:
+      'targetPost' in rel && rel.targetPost
+        ? (FIXTURE_POSTS.find((item) => item.id === rel.targetPost) ?? rel.targetPost)
+        : undefined,
+  }))
 
 export const fixtureRaw = async (
   path: string,
@@ -156,29 +193,47 @@ export const fixtureRaw = async (
     status,
   })
 
-  // QA switches: simulate a slow CMS (to photograph real Suspense skeletons) and an
-  // unreachable CMS (to photograph the error state). Development only, same guards.
   if (process.env.ESHOBE_FIXTURE_MODE === 'fail') return respond({ error: 'fixture-cms-unreachable' }, 503)
   const delay = Number(process.env.ESHOBE_FIXTURE_DELAY_MS ?? 0)
   if (Number.isFinite(delay) && delay > 0) await new Promise((resolve) => setTimeout(resolve, delay))
 
   if (path === '/api/site') {
     const site = fixtureSite(origin)
-    // `holding` photographs the lifecycle gate: a suspended site must render the
-    // noindex holding state with no portfolio content.
-    // `nologo` photographs the honest fallback: with no logo the theme shows the
-    // customer's own site-name wordmark, never an invented brand.
     const branding = has('nologo')
       ? { ...site.branding, compactLogo: null, favicon: null, homeLogo: null, primaryLogo: null }
       : site.branding
     return respond({ ...site, branding, ...(has('holding') ? { status: 'suspended' } : {}) })
   }
-  if (has('empty') && (path === '/api/posts' || path === '/api/pages')) {
+  if (has('empty') && (path === '/api/posts' || path === '/api/pages' || path === '/api/content-entries')) {
     return respond({ docs: [], hasNextPage: false, hasPrevPage: false, limit: 12, nextPage: null, page: 1, prevPage: null, totalDocs: 0, totalPages: 0 })
   }
   if (has('empty') && path === '/api/search') return respond({ docs: [] })
   if (path === '/api/header') return respond({ docs: [FIXTURE_HEADER] })
   if (path === '/api/footer') return respond({ docs: [FIXTURE_FOOTER] })
+  if (path === '/api/menus') return respond(list(FIXTURE_MENUS as unknown as Doc[], params))
+  if (path === '/api/redirects') return respond(list(FIXTURE_REDIRECTS as unknown as Doc[], params))
+  if (path === '/api/comments') {
+    const publicComments = FIXTURE_COMMENTS.map(({ authorEmail: _omit, ...rest }) => rest)
+    return respond(list(publicComments as unknown as Doc[], params, bySubmittedAsc))
+  }
+
+  if (path === '/api/content-type-definitions') return respond(list(FIXTURE_CONTENT_TYPES as unknown as Doc[], params))
+  if (path === '/api/content-entries') {
+    return respond(list(FIXTURE_CONTENT_ENTRIES as unknown as Doc[], params, byPublished))
+  }
+  if (path.startsWith('/api/content-entries/')) {
+    const id = decodeURIComponent(path.slice('/api/content-entries/'.length))
+    const entry = FIXTURE_CONTENT_ENTRIES.find((item) => item.id === id)
+    return entry ? respond(entry) : respond({ error: 'not-found' }, 404)
+  }
+  if (path === '/api/taxonomy-definitions') return respond(list(FIXTURE_TAXONOMIES as unknown as Doc[], params))
+  if (path === '/api/taxonomy-terms') return respond(list(FIXTURE_TAXONOMY_TERMS as unknown as Doc[], params))
+  if (path === '/api/entry-term-relations') {
+    return respond(list(populateEntryTermRelations() as unknown as Doc[], params))
+  }
+  if (path === '/api/content-relations') {
+    return respond(list(populateContentRelations() as unknown as Doc[], params))
+  }
 
   if (path === '/api/pages') return respond(list(FIXTURE_PAGES as unknown as Doc[], params, (a, b) => String(a.slug).localeCompare(String(b.slug))))
   if (path.startsWith('/api/pages/')) {
@@ -201,8 +256,6 @@ export const fixtureRaw = async (
     return id === FIXTURE_FORM.id ? respond(FIXTURE_FORM) : respond({ error: 'not-found' }, 404)
   }
 
-  // Form submissions: the mock CMS accepts the documented shape and refuses an
-  // incomplete one, so the theme's pending/success/failure states are all reachable.
   if (path === '/api/form-submissions') {
     const payload = params as unknown as { form?: unknown; submissionData?: unknown }
     if (!payload.form || !Array.isArray(payload.submissionData)) {

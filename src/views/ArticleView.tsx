@@ -2,12 +2,14 @@ import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 
 import { RichText } from '@/components/blocks/RichText'
+import { CommentsSection } from '@/components/comments/CommentsSection'
 import { ContentContainer } from '@/components/design/Container'
 import { DecorativeMark } from '@/components/design/DecorativeMark'
 import { Rule } from '@/components/design/Rule'
 import { FramedMedia } from '@/components/media/CmsImage'
 import { authorLine } from '@/components/blog/PostRows'
 import { getPostContext, localizedPostHref } from '@/lib/cms/content'
+import { getCommentsForTarget } from '@/lib/cms/endpoints'
 import { loadPageContext } from '@/lib/cms/pageContext'
 import { dateText } from '@/lib/utils/dates'
 import { breadcrumbsFor } from '@/lib/routing/breadcrumbs'
@@ -26,7 +28,7 @@ import { documentLanguages } from '@/lib/seo/translations'
 /**
  * Article / education-entry detail: comfortable prose measure inside the 1440px
  * container, real metadata (date, public author names, computed reading time),
- * rich text with embedded media, and an optional related list.
+ * rich text with embedded media, optional approved comments, and an optional related list.
  */
 const load = async (locale: Locale, kind: 'article' | 'educationEntry', slug: string) => {
   const canonical = kind === 'article' ? articlePath(slug) : educationEntryPath(slug)
@@ -81,6 +83,9 @@ export const ArticleView = async ({
     redirect(await localizedPostHref(post, ctx))
   }
 
+  // Only query approved comments for published targets.
+  const comments = post._status !== 'draft' ? await getCommentsForTarget('posts', post.id, locale) : []
+
   const hero = isMedia(post.heroImage) ? post.heroImage : null
   const author = authorLine(post)
   const minutes = readingMinutes(lexicalText(post.content as never))
@@ -93,7 +98,6 @@ export const ArticleView = async ({
       crumbs={crumbs}
       currentPath={canonical}
       label={t.breadcrumb}
-     
       switchDoc={{ id: post.id, kind: 'post', pathFor: kind === 'article' ? articlePath : educationEntryPath }}
     >
       <ContentContainer>
@@ -120,6 +124,8 @@ export const ArticleView = async ({
           </div>
         </article>
       </ContentContainer>
+
+      <CommentsSection comments={comments} context={ctx} />
 
       {related.length > 0 ? (
         <ContentContainer className="pb-16 pt-12">

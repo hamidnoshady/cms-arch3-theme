@@ -88,6 +88,23 @@ export const MobileMenu = ({
                   >
                     {link.label}
                   </a>
+                  {link.children && link.children.length > 0 ? (
+                    <ul className="border-s border-line-structural ms-5">
+                      {link.children.map((child) => (
+                        <li key={child.href}>
+                          <a
+                            aria-current={child.current ? 'page' : undefined}
+                            className="type-ui block py-2.5 ps-4 text-ink-secondary hover:text-ink"
+                            href={child.href}
+                            rel={child.external ? 'noreferrer' : undefined}
+                            target={child.newTab ? '_blank' : undefined}
+                          >
+                            {child.label}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </li>
               ))}
             </ul>
