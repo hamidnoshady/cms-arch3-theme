@@ -5,7 +5,7 @@ import type { Locale, ResponsiveFontSizeLayer, ResponsiveFontSizeSettingValue, T
  *
  * Supports both:
  * 1. The CMS responsive typography standard (`type: "responsiveFontSize"`,
- *    `settingsVersion: 1`): px values per breakpoint (`desktop` >= 1024px, `tablet`
+ *    manifest `contractVersion: 1`, `unit: "px"`): px values per breakpoint (`desktop` >= 1024px, `tablet`
  *    768–1023px, `mobile` < 768px) and optional per-locale overrides (`fa`, `en`).
  *    When edited away from the manifest default, overrides the role's `--text-*` custom
  *    property (multiplied by `--size-locale` so global locale scale still composes).

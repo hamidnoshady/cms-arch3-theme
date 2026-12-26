@@ -5,7 +5,7 @@ studio, built against the Bizamiz CMS theme contract. White surfaces, black type
 linework, photography in colour, square corners, restrained motion, and a structural line
 system that carries the layout instead of boxes.
 
-- **Theme authoring standard:** [`docs/themes/README.md`](https://github.com/hamidnoshady/eshobe-cms/blob/main/docs/themes/README.md) and [`docs/themes/manifest-and-settings.md`](https://github.com/hamidnoshady/eshobe-cms/blob/main/docs/themes/manifest-and-settings.md). The CMS owns the settings UI, validation and persistence; this theme keeps its percent-based settings for backwards compatibility.
+- **Theme authoring standard:** [`docs/themes/README.md`](https://github.com/hamidnoshady/eshobe-cms/blob/main/docs/themes/README.md) and [`docs/themes/manifest-and-settings.md`](https://github.com/hamidnoshady/eshobe-cms/blob/main/docs/themes/manifest-and-settings.md). The CMS owns the settings UI, validation and persistence; this theme declares 16 `responsiveFontSize` roles with `unit: "px"`, `desktop`/`tablet`/`mobile` defaults and `category`/`section` metadata. Older scalar sizes still work as percentages.
 - The design brief this theme implements is transcribed in [`docs/SPEC.md`](./docs/SPEC.md).
 - Tokens, both line systems, layout primitives, breakpoints and the component inventory are
   in [`docs/DESIGN-SYSTEM.md`](./docs/DESIGN-SYSTEM.md); font loading and weights are in
