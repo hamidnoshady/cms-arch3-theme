@@ -9,13 +9,15 @@ import type { LinkReference, RedirectDoc } from '@/lib/cms/types'
  * - Match the normalized path; follow exactly one hop per request.
  * - Ignore exact self-rules (`from === normalizedTarget`).
  * - Preserve the incoming query string when the resolved target has none.
- * - Reject unsafe custom schemes (`javascript:`, `data:`, protocol-relative `//…`).
+ * - Reject unsafe custom schemes (`javascript:`, `data:`, protocol-relative `//…`)
+ *   and characters that URL parsers could strip or treat as path separators.
  */
 
-export const normalizeRedirectPath = (raw: string): string => {
-  const trimmed = raw.trim()
-  if (!trimmed) return '/'
-  const withoutHash = trimmed.split('#')[0] ?? ''
+const UNSAFE_REDIRECT_CHAR = /[\p{Cc}\s\\]/u
+
+export const normalizeRedirectPath = (raw: string): null | string => {
+  if (UNSAFE_REDIRECT_CHAR.test(raw)) return null
+  const withoutHash = raw.split('#')[0] ?? ''
   const withoutQuery = withoutHash.split('?')[0] ?? ''
   const collapsed = withoutQuery.replace(/\/{2,}/g, '/')
   const withLeading = collapsed.startsWith('/') ? collapsed : `/${collapsed}`
@@ -39,13 +41,15 @@ export const matchRedirectRule = (
 ): RedirectDoc | null => {
   if (rules.length === 0) return null
   const normalized = normalizeRedirectPath(pathname)
+  if (normalized === null) return null
   const decoded = normalizeRedirectPath(safeDecode(pathname))
 
   for (const rule of rules) {
-    if (!rule || typeof rule.from !== 'string' || !rule.from.trim()) continue
+    if (!rule || typeof rule.from !== 'string' || !rule.from) continue
     const ruleFrom = normalizeRedirectPath(rule.from)
+    if (ruleFrom === null) continue
     if (ruleFrom === normalized || ruleFrom === decoded) return rule
-    if (normalizeRedirectPath(safeDecode(ruleFrom)) === decoded) return rule
+    if (decoded !== null && normalizeRedirectPath(safeDecode(ruleFrom)) === decoded) return rule
   }
   return null
 }
@@ -68,12 +72,11 @@ const appendQueryIfAbsent = (target: string, incomingSearch: string): string => 
 }
 
 export const resolveCustomRedirectUrl = (
-  rawUrl: null | string | undefined,
+  value: null | string | undefined,
   incomingPathname: string,
   incomingSearch = '',
 ): null | string => {
-  const value = (rawUrl ?? '').trim()
-  if (!value) return null
+  if (!value || UNSAFE_REDIRECT_CHAR.test(value)) return null
 
   if (/^https?:\/\//iu.test(value)) {
     if (!isSafeAbsoluteHttp(value)) return null
@@ -89,6 +92,7 @@ export const resolveCustomRedirectUrl = (
   const [pathPart, queryPart] = (beforeHash ?? '').split('?')
   const normalizedTarget = normalizeRedirectPath(pathPart ?? '/')
   const normalizedIncoming = normalizeRedirectPath(incomingPathname)
+  if (normalizedTarget === null || normalizedIncoming === null) return null
 
   // Ignore exact self-rules so a misconfigured redirect cannot loop.
   if (normalizedTarget === normalizedIncoming && !queryPart) return null

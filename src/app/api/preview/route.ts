@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 
-import { PREVIEW_COOKIE, previewSecret, previewToken } from '@/lib/cms/preview'
+import { PREVIEW_COOKIE, previewSecret, verifyPreviewToken } from '@/lib/cms/preview'
 
 export const dynamic = 'force-dynamic'
 
@@ -31,12 +31,20 @@ export const GET = async (request: Request) => {
   if (!secret) return NextResponse.json({ error: 'preview-disabled' }, { status: 404 })
 
   const path = url.searchParams.get('path') ?? '/'
+  if (!path.startsWith('/') || path.startsWith('//') || /[\p{Cc}\\]/u.test(path)) {
+    return NextResponse.json({ error: 'invalid-preview-path' }, { status: 400 })
+  }
+  const destination = new URL(path, url.origin)
+  if (destination.origin !== url.origin) {
+    return NextResponse.json({ error: 'invalid-preview-path' }, { status: 400 })
+  }
+
   const token = url.searchParams.get('token') ?? ''
-  const expected = previewToken(secret, path)
+  if (!verifyPreviewToken(secret, path, token)) {
+    return NextResponse.json({ error: 'invalid-token' }, { status: 401 })
+  }
 
-  if (token !== expected) return NextResponse.json({ error: 'invalid-token' }, { status: 401 })
-
-  const response = NextResponse.redirect(new URL(path, url.origin))
+  const response = NextResponse.redirect(destination)
   response.cookies.set(PREVIEW_COOKIE, token, {
     httpOnly: true,
     path: '/',

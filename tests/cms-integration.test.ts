@@ -51,6 +51,24 @@ describe('per-site redirects', () => {
     expect(resolveCustomRedirectUrl('/same-path/', '/same-path', '')).toBeNull()
   })
 
+  it('rejects backslashes, controls, and whitespace in redirect paths and targets', () => {
+    for (const unsafe of ['/\\example.test', '/old\\page', '/old\tpage', '/old\u0000page', '/old\u007fpage', '/old page', ' /old', '/old\n']) {
+      expect(normalizeRedirectPath(unsafe), JSON.stringify(unsafe)).toBeNull()
+      expect(resolveCustomRedirectUrl(unsafe, '/source'), JSON.stringify(unsafe)).toBeNull()
+    }
+    expect(resolveCustomRedirectUrl('https://partner.example/a\\b', '/source')).toBeNull()
+    expect(resolveCustomRedirectUrl('/new?q=some%20text', '/source')).toBe('/new?q=some%20text')
+  })
+
+  it('does not match unsafe paths or accidentally match two rejected decoded paths', () => {
+    const rules: RedirectDoc[] = [
+      { id: 'invalid', from: '/old\tpage', to: { type: 'custom', url: '/about' } },
+      { id: 'encoded', from: '/old%5Cpage', to: { type: 'custom', url: '/about' } },
+    ]
+    expect(matchRedirectRule('/old\tpage', rules)).toBeNull()
+    expect(matchRedirectRule('/other%5Cpage', rules)).toBeNull()
+  })
+
   it('rejects unsafe redirect schemes and resolves references', () => {
     expect(resolveCustomRedirectUrl('javascript:alert(1)', '/a')).toBeNull()
     expect(resolveCustomRedirectUrl('data:text/html,hi', '/a')).toBeNull()

@@ -49,6 +49,14 @@ const FORWARDED_METHODS = new Set(['GET', 'HEAD', 'POST'])
  */
 const WRITE_PREFIXES = ['checkout', 'payments']
 const MAX_WRITE_BYTES = 64 * 1024
+const API_ROOT = '/api/'
+
+// Catch-all params can contain decoded separators or escapes that survive one
+// round of decoding. A route segment must not change the path it is joined into.
+const isSafeSegment = (segment: string): boolean =>
+  segment !== '' && segment !== '.' && segment !== '..' &&
+  !/[\p{Cc}/\\?#]/u.test(segment) &&
+  !/%(?:25)*(?:2e|2f|5c|[01][\da-f]|7f|c2%(?:25)*[89][\da-f])/iu.test(segment)
 
 const isWriteAllowed = (segments: string[]): boolean => {
   const joined = segments.join('/')
@@ -81,7 +89,7 @@ const forward = async (request: Request, segments: string[]): Promise<Response> 
   if (!FORWARDED_METHODS.has(request.method)) {
     return NextResponse.json({ error: 'method-not-allowed' }, { status: 405 })
   }
-  if (!isAllowed(segments)) {
+  if (!segments.every(isSafeSegment) || !isAllowed(segments)) {
     return NextResponse.json({ error: 'path-not-proxied' }, { status: 403 })
   }
   if (request.method === 'POST' && !isWriteAllowed(segments)) {
@@ -97,11 +105,23 @@ const forward = async (request: Request, segments: string[]): Promise<Response> 
     return NextResponse.json({ error: 'proxy-recursion-refused' }, { status: 508 })
   }
 
-  const path = `/api/${segments.join('/')}`
-  const target = new URL(`${cms.origin}${path}`)
+  const target = new URL(`${API_ROOT}${segments.join('/')}`, cms.origin)
+  const path = target.pathname
+  if (target.origin !== cms.origin || !path.startsWith(API_ROOT)) {
+    return NextResponse.json({ error: 'path-not-proxied' }, { status: 403 })
+  }
+  const normalizedSegments = path.slice(API_ROOT.length).split('/')
+  if (!normalizedSegments.every(isSafeSegment) || !isAllowed(normalizedSegments)) {
+    return NextResponse.json({ error: 'path-not-proxied' }, { status: 403 })
+  }
+  if (request.method === 'POST' && !isWriteAllowed(normalizedSegments)) {
+    return NextResponse.json({ error: 'method-not-allowed' }, { headers: { allow: 'GET, HEAD' }, status: 405 })
+  }
+
+  const [collection, resource] = normalizedSegments
   // Reads go out with the site key, so their query is the theme's to police; checkout
   // and payment writes keep the query their public contract defines.
-  const search = request.method === 'POST' ? incoming.search : publicReadSearch(incoming.search, segments[0] ?? '')
+  const search = request.method === 'POST' ? incoming.search : publicReadSearch(incoming.search, collection ?? '')
   target.search = search
   const host = request.headers.get('host')
   const relay = relayIdentity(env, host)
@@ -132,7 +152,7 @@ const forward = async (request: Request, segments: string[]): Promise<Response> 
    * cache, which stores text (and 512 photographs would be the whole heap). The CMS's
    * own `cache-control`/`etag` reach the browser, which is the cache that matters.
    */
-  if (segments[0] === 'media' && segments[1] === 'file') {
+  if (collection === 'media' && resource === 'file') {
     try {
       const mediaHeaders = {
         accept: request.headers.get('accept') ?? '*/*',
@@ -204,14 +224,14 @@ const forward = async (request: Request, segments: string[]): Promise<Response> 
         key: `proxy:${cms.origin}:${host ?? 'no-host'}:${path}${search}`,
         load,
         path,
-        tags: [`proxy:${host ?? 'no-host'}:${segments[0] ?? 'api'}`],
+        tags: [`proxy:${host ?? 'no-host'}:${collection ?? 'api'}`],
       })
     : await load()
 
   const responseBody =
     request.method === 'HEAD'
       ? null
-      : segments[0] === 'comments' && upstream.status >= 200 && upstream.status < 300
+      : collection === 'comments' && upstream.status >= 200 && upstream.status < 300
         ? stripCommentPii(upstream.body)
         : upstream.body
 
