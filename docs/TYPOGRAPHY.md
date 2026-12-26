@@ -43,20 +43,29 @@ No weight is ever synthesised, and no file is silently mapped onto another weigh
 Semantic tokens own every text treatment; components never declare raw `font-size` or
 family stacks:
 
-| Role | Token | Applied weight | Notes |
-| --- | --- | --- | --- |
-| Display | `--text-display`, `--leading-display` | `--weight-display` (500) | clamp 2.25–4.25rem |
-| Title | `--text-title` | 500 | clamp 1.75–2.625rem |
-| Heading | `--text-heading` | 500 | clamp 1.3125–1.75rem |
-| Subheading | `--text-subheading` | 500 | clamp 1.125–1.375rem |
-| Body / body-lg | `--text-body`, `--text-body-lg` | 400 | Persian leading 1.8 / 1.85 |
-| UI / nav / button | `--text-ui` | 500 | 0.875rem |
-| Field label | `--text-label` | 500 | 0.8125rem |
-| Metadata / caption | `--text-meta`, `--text-caption` | 400 | 0.75–0.8125rem |
-| Strong | — | `--weight-strong` (600) | inline emphasis |
+The [manifest](../eshobe.theme.json) groups 16 `responsiveFontSize` settings under
+`category: "typography"`. Each `section` groups related controls in the CMS.
+The defaults below are editor values in pixels (`unit: "px"`), not fixed sizes
+on an untouched site. The theme keeps its fluid scale until a role changes.
 
-Hierarchy is size + space + colour first, weight second: the working scale only calls
-**400 / 500 / 600**, which is why the absent 100/200 slots have no visual effect.
+| Section | Setting | CSS token | Desktop | Tablet | Mobile |
+| --- | --- | --- | ---: | ---: | ---: |
+| headings | `sizeDisplay` | `--text-display` | 68 | 48 | 36 |
+| headings | `sizeTitle` | `--text-title` | 42 | 34 | 28 |
+| headings | `sizeHeading` | `--text-heading` | 28 | 24 | 21 |
+| headings | `sizeSubheading` | `--text-subheading` | 22 | 20 | 18 |
+| body | `sizeLead` | `--text-body-lg` | 19 | 18 | 17 |
+| body | `sizeBody` | `--text-body` | 16 | 16 | 16 |
+| body | `sizeSummary` | `--text-summary` | 15 | 15 | 15 |
+| interface | `sizeUi` | `--text-ui` | 14 | 14 | 14 |
+| navigation | `sizeNav` | `--text-nav` | 14 | 14 | 14 |
+| interface | `sizeButton` | `--text-button` | 14 | 14 | 14 |
+| interface | `sizeCardTitle` | `--text-card-title` | 14 | 14 | 14 |
+| navigation | `sizeHomeMenu` | `--text-home-menu` | 44 | 34 | 24 |
+| navigation | `sizeMobileMenu` | `--text-mobile-menu` | 22 | 20 | 18 |
+| metadata | `sizeLabel` | `--text-label` | 13 | 13 | 13 |
+| metadata | `sizeMeta` | `--text-meta` | 13 | 13 | 13 |
+| metadata | `sizeCaption` | `--text-caption` | 12 | 12 | 12 |
 
 - Persian line height is 1.8 (1.85 for large body); English tightens it in
   `html[lang='en']`.
@@ -70,18 +79,37 @@ Size and weight are adjustable per site from the theme settings in the CMS, with
 code change. The settings are declared in `eshobe.theme.json` and applied by
 [`src/lib/theme/typography.ts`](../src/lib/theme/typography.ts):
 
-- **Sizes** are percentages of the designed value (default 100, range 50–200). Each
-  `--text-*` token in `tokens.css` is `designed value × var(--size-<role>, 1) ×
-  var(--size-locale, 1)`, so the responsive `clamp()` curve is kept and only scaled.
-  `sizeScaleFa` / `sizeScaleEn` scale every role for one language.
-- **Weights** are selects of 100–900 whose defaults are the applied weights above. Shazde
-  has no 100/200, so on Persian pages those render as 300.
-- Component roles derive from a shared role and can be tuned on their own: navigation,
-  buttons and card titles start from UI; the mobile menu from subheading; the home menu
-  has its own size. Changing UI therefore moves all three unless they are set separately.
-- Only non-default values are emitted, as one `<style>` in the root layout
-  (`html:root{…}` plus `html[lang='fa'|'en']:root{--size-locale:…}`). An untouched site
-  gets no extra CSS. Values are re-validated and written as bare numbers.
+### Responsive sizes
+
+For example, saving `sizeTitle` as `{ "desktop": 46, "tablet": 36, "mobile": 30 }`
+sets `--text-title` on `html:root` to `calc(46px * var(--size-locale, 1))`.
+The desktop rule is the base (≥1024px). At tablet widths (768–1023px),
+`max-width: 1023px` switches to 36px. On mobile (<768px), the later
+`max-width: 767px` rule switches to 30px. Adjacent equal base sizes share a rule.
+
+Each layer accepts finite numbers within the role's range; the renderer clamps
+outliers. An explicit desktop value fills missing tablet and mobile sizes, and
+an explicit tablet value fills a missing mobile size. Other gaps use the
+corresponding manifest default or, for a locale, the resolved base size.
+
+Use `locales.fa` or `locales.en` inside a role for language-specific sizes.
+For example, adding `"locales": { "fa": { "mobile": 32 } }` to the title above
+changes only Persian mobile titles. Language rules use `html[lang='fa']:root`
+or `html[lang='en']:root` after the base rules. `sizeScaleFa` and `sizeScaleEn`
+remain percentage controls for the whole language, including px overrides.
+When all settings match their defaults, the renderer emits no extra CSS.
+
+### Compatibility and weights
+
+For compatibility with [eshobe-cms#209](https://github.com/hamidnoshady/eshobe-cms/issues/209),
+[#210](https://github.com/hamidnoshady/eshobe-cms/issues/210) and
+[#212](https://github.com/hamidnoshady/eshobe-cms/issues/212), the theme accepts
+both responsive objects and legacy percentage scalars. A saved scalar `100`
+means unchanged, never `100px`. Scalars are limited to 50–200%; for example,
+`sizeTitle: 110` sets `--size-title` to `1.1`, preserving the fluid curve.
+
+Weight controls accept 100–900 in steps of 100. Shazde has no 100/200 cuts,
+so Persian text resolves those requests to 300.
 
 New or changed settings appear in the CMS only after the theme package is re-synced from
 GitHub and the site is redeployed.
