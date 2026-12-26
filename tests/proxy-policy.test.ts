@@ -113,6 +113,59 @@ describe('public read policy', () => {
     }
   })
 
+  it('rejects unsafe GET path segments without making an upstream request', async () => {
+    // Request URLs already normalize some paths, so exercise the catch-all params
+    // directly rather than relying on the URL constructor to preserve them.
+    const request = new Request('https://customer.example/api/slot/home')
+    const paths = [
+      ['checkout', '..', 'users'],
+      ['slot', '..', '..', 'admin'],
+      ['slot', '.', 'home'],
+      ['slot', '%2e%2E', 'home'],
+      ['slot', '%252e%252e', 'home'],
+      ['slot', '%2f'],
+      ['slot', '%5C'],
+      ['slot', 'sub/path'],
+      ['slot', 'sub\\path'],
+      ['slot', 'sub\tpath'],
+      ['slot', 'sub%00path'],
+      ['slot', 'sub%C2%85path'],
+      ['slot', 'home?ignored'],
+      ['slot', 'home#ignored'],
+    ]
+    for (const path of paths) {
+      const response = await proxyGet(request, context(path))
+      expect(response.status, JSON.stringify(path)).toBe(403)
+    }
+    expect(seen).toHaveLength(0)
+  })
+
+  it('rejects unsafe checkout writes without contacting the CMS', async () => {
+    const request = new Request('https://customer.example/api/checkout', { body: '{}', method: 'POST' })
+    for (const path of [['checkout', '..', 'pages'], ['checkout', '%2e%2e', 'pages'], ['checkout', 'order%2Fdetails']]) {
+      const response = await proxyPost(request, context(path))
+      expect(response.status, JSON.stringify(path)).toBe(403)
+    }
+    expect(seen).toHaveLength(0)
+  })
+
+  it('relays allowed paths to the configured CMS, including literal filename dots', async () => {
+    const mediaPath = ['media', 'file', 'hero.v2.jpg']
+    const media = await proxyGet(new Request(`https://customer.example/api/${mediaPath.join('/')}`), context(mediaPath))
+    expect(media.status).toBe(200)
+
+    const paymentPath = ['payments', 'start']
+    const payment = await proxyPost(
+      new Request('https://customer.example/api/payments/start?order=1', { body: '{}', method: 'POST' }),
+      context(paymentPath),
+    )
+    expect(payment.status).toBe(200)
+    expect(seen).toEqual([
+      { method: 'GET', url: `${CMS}/api/media/file/hero.v2.jpg` },
+      { method: 'POST', url: `${CMS}/api/payments/start?order=1` },
+    ])
+  })
+
   it('strips authorEmail from relayed /api/comments responses', async () => {
     vi.stubGlobal('fetch', async () =>
       new Response(

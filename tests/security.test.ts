@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { previewEnabled, previewSecret, previewToken, verifyPreviewToken } from '@/lib/cms/preview'
+import { GET as getPreview } from '@/app/api/preview/route'
+import { PREVIEW_COOKIE, previewEnabled, previewSecret, previewToken, verifyPreviewToken } from '@/lib/cms/preview'
+import { safeCustomUrl } from '@/lib/routing/safeUrl'
 import {
   revalidateSecret,
   revalidateSignature,
@@ -37,6 +39,56 @@ describe('preview signing', () => {
     expect(verifyPreviewToken(SECRET, '/', `${token}0`)).toBe(false)
     expect(verifyPreviewToken(SECRET, '/', '')).toBe(false)
     expect(verifyPreviewToken(SECRET, '/', '💥')).toBe(false)
+  })
+})
+
+describe('preview route', () => {
+  const origin = 'https://theme.example.test'
+  const request = (path: string, token: string) => {
+    const url = new URL('/api/preview', origin)
+    url.searchParams.set('path', path)
+    url.searchParams.set('token', token)
+    return new Request(url)
+  }
+
+  it('refuses unsafe destinations even when signed and does not issue a cookie', async () => {
+    process.env.ESHOBE_PREVIEW_SECRET = SECRET
+    for (const path of ['//example.test', '/\\example.test', '/project\\page', '/\texample.test', '/project\u007f', 'projects', 'https://example.test/']) {
+      const response = await getPreview(request(path, previewToken(SECRET, path)))
+      expect(response.status, JSON.stringify(path)).toBe(400)
+      expect(response.headers.get('location')).toBeNull()
+      expect(response.headers.get('set-cookie')).toBeNull()
+    }
+  })
+
+  it('refuses an invalid token and a valid token signed for a different path', async () => {
+    process.env.ESHOBE_PREVIEW_SECRET = SECRET
+    for (const token of ['invalid', previewToken(SECRET, '/different')]) {
+      const response = await getPreview(request('/projects/nur', token))
+      expect(response.status).toBe(401)
+      expect(response.headers.get('location')).toBeNull()
+      expect(response.headers.get('set-cookie')).toBeNull()
+    }
+  })
+
+  it('sets the preview cookie and redirects a valid token to its same-origin path', async () => {
+    process.env.ESHOBE_PREVIEW_SECRET = SECRET
+    const path = '/projects/nur'
+    const token = previewToken(SECRET, path)
+    const response = await getPreview(request(path, token))
+    expect(response.status).toBe(307)
+    expect(response.headers.get('location')).toBe(`${origin}${path}`)
+    expect(response.headers.get('set-cookie')).toContain(`${PREVIEW_COOKIE}=${token}`)
+  })
+})
+
+describe('custom URL validation', () => {
+  it('refuses backslashes and control characters without rejecting ordinary local links', () => {
+    const site = { defaultLocale: 'fa' }
+    for (const url of ['/\\example.test', 'https://example.test/a\\b', '/a\tb', '/a\u0000b', '/a\u007fb']) {
+      expect(safeCustomUrl(url, 'en', site), JSON.stringify(url)).toBeNull()
+    }
+    expect(safeCustomUrl('/a%20b', 'en', site)).toEqual({ external: false, href: '/en/a%20b' })
   })
 })
 
