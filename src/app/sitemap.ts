@@ -124,11 +124,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       const typeById = new Map(custom.types.map((def) => [String(def.id), def]))
       for (const def of custom.types) {
         if (def.hasArchive === false) continue
+        const path = customContentArchivePath(def)
+        if (path === null) continue
         entries.push({
           changeFrequency: 'weekly',
           lastModified: def.updatedAt ? new Date(def.updatedAt) : undefined,
           priority: 0.7,
-          url: `${origin}${href(customContentArchivePath(def), locale, site)}`,
+          url: `${origin}${href(path, locale, site)}`,
         })
       }
       for (const entry of custom.entries) {
@@ -136,10 +138,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         const typeId = idOf(entry.contentType)
         const def = typeId ? typeById.get(typeId) : undefined
         if (!def) continue
+        const path = customContentEntryPath(def, entry)
+        if (path === null) continue
         entries.push({
           changeFrequency: 'monthly',
           lastModified: entry.updatedAt ? new Date(entry.updatedAt) : undefined,
-          url: `${origin}${href(customContentEntryPath(def, entry), locale, site)}`,
+          url: `${origin}${href(path, locale, site)}`,
         })
       }
     }
