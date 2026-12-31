@@ -15,36 +15,42 @@ import type {
  * - `/{taxonomyArchive}/{term}` → taxonomy term archive
  */
 
-export const archiveSlugFor = (definition: { archiveSlug?: null | string; key: string }): string => {
+export const archiveSlugFor = (definition: { archiveSlug?: null | string; key: string }): string | null => {
   const raw = typeof definition.archiveSlug === 'string'
-    ? definition.archiveSlug.trim().replace(/^\/+|\/+$/gu, '')
+    ? definition.archiveSlug.trim().replace(/^\/+|\/+$/gu, '').trim()
     : ''
   // CMS JSON can omit the key even though the documented type requires it.
-  return raw || (typeof definition.key === 'string' ? definition.key.trim() : '')
+  return raw || (typeof definition.key === 'string' ? definition.key.trim() : '') || null
 }
 
-export const customContentArchivePath = (definition: Pick<ContentTypeDefinitionDoc, 'archiveSlug' | 'key'>): string =>
-  `/${encodeURIComponent(archiveSlugFor(definition))}`
+export const customContentArchivePath = (definition: Pick<ContentTypeDefinitionDoc, 'archiveSlug' | 'key'>): string | null => {
+  const slug = archiveSlugFor(definition)
+  return slug === null ? null : `/${encodeURIComponent(slug)}`
+}
 
 export const customContentEntryPath = (
   definition: Pick<ContentTypeDefinitionDoc, 'archiveSlug' | 'key' | 'permalinkTemplate'>,
   entry: Pick<ContentEntryDoc, 'id' | 'slug'>,
-): string => {
-  const archive = encodeURIComponent(archiveSlugFor(definition))
+): string | null => {
   const template = definition.permalinkTemplate ?? '/{archive}/{slug}'
-  if (template === '/{archive}/{id}') return `/${archive}/${encodeURIComponent(entry.id)}`
   if (template === '/{slug}') return `/${encodeURIComponent(entry.slug)}`
   if (template === '/{id}') return `/${encodeURIComponent(entry.id)}`
-  return `/${archive}/${encodeURIComponent(entry.slug)}`
+  const archive = customContentArchivePath(definition)
+  if (archive === null) return null
+  const key = template === '/{archive}/{id}' ? entry.id : entry.slug
+  return `${archive}/${encodeURIComponent(key)}`
 }
 
-export const taxonomyArchivePath = (taxonomy: Pick<TaxonomyDefinitionDoc, 'archiveSlug' | 'key'>): string =>
-  `/${encodeURIComponent(archiveSlugFor(taxonomy))}`
+export const taxonomyArchivePath = (taxonomy: Pick<TaxonomyDefinitionDoc, 'archiveSlug' | 'key'>): string | null =>
+  customContentArchivePath(taxonomy)
 
 export const taxonomyTermPath = (
   taxonomy: Pick<TaxonomyDefinitionDoc, 'archiveSlug' | 'key'>,
   term: Pick<TaxonomyTermDoc, 'slug'>,
-): string => `/${encodeURIComponent(archiveSlugFor(taxonomy))}/${encodeURIComponent(term.slug)}`
+): string | null => {
+  const archive = taxonomyArchivePath(taxonomy)
+  return archive === null ? null : `${archive}/${encodeURIComponent(term.slug)}`
+}
 
 export type CustomContentRouteMatch =
   | { kind: 'contentArchive'; contentType: ContentTypeDefinitionDoc }

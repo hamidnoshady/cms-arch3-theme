@@ -123,8 +123,8 @@ const contentEntryHref = async (id: string, ctx: SiteContext): Promise<null | st
       typeDef = definitions.find((def) => String(def.id) === typeId)
     }
   }
-  if (!typeDef) return null
-  return href(customContentEntryPath(typeDef, entry), ctx.locale, ctx.site)
+  const path = typeDef && customContentEntryPath(typeDef, entry)
+  return path ? href(path, ctx.locale, ctx.site) : null
 }
 
 const taxonomyTermHref = async (id: string, ctx: SiteContext): Promise<null | string> => {
@@ -141,8 +141,8 @@ const taxonomyTermHref = async (id: string, ctx: SiteContext): Promise<null | st
       taxDef = taxonomies.find((def) => String(def.id) === taxId)
     }
   }
-  if (!taxDef) return null
-  return href(taxonomyTermPath(taxDef, term), ctx.locale, ctx.site)
+  const path = taxDef && taxonomyTermPath(taxDef, term)
+  return path ? href(path, ctx.locale, ctx.site) : null
 }
 
 /** One document reference (`pages`/`posts`/`categories`/`content-entries`/`taxonomy-terms`/`media`) → its localized URL. */

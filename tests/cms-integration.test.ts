@@ -172,6 +172,23 @@ describe('custom content types & taxonomies routing', () => {
     expect(rootMatch?.kind).toBe('rootEntryCandidates')
   })
 
+  it('omits archive-derived paths without a usable slug, but retains independent root paths', () => {
+    const entry = { id: 'entry-id', slug: 'entry-slug' }
+    const missingKey = { id: 'legacy' } as ContentTypeDefinitionDoc
+    const blank = { id: 'blank', archiveSlug: '/ /', key: ' ' }
+    for (const def of [missingKey, blank]) {
+      expect(archiveSlugFor(def)).toBeNull()
+      expect(customContentArchivePath(def)).toBeNull()
+      expect(customContentEntryPath(def, entry)).toBeNull()
+      expect(customContentEntryPath({ ...def, permalinkTemplate: '/{archive}/{id}' }, entry)).toBeNull()
+      expect(taxonomyArchivePath(def)).toBeNull()
+      expect(taxonomyTermPath(def, entry)).toBeNull()
+      expect(customContentEntryPath({ ...def, permalinkTemplate: '/{slug}' }, entry)).toBe('/entry-slug')
+      expect(customContentEntryPath({ ...def, permalinkTemplate: '/{id}' }, entry)).toBe('/entry-id')
+    }
+    expect(customContentEntryPath({ ...missingKey, archiveSlug: ' /featured/ ' }, entry)).toBe('/featured/entry-slug')
+  })
+
   it('skips missing archive fallbacks without hiding valid routes', () => {
     // CMS JSON is typed at the call site but may omit the key at runtime.
     const missingKey = { id: 'legacy' } as ContentTypeDefinitionDoc

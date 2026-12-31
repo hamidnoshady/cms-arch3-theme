@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
 
 import { RichText } from '@/components/blocks/RichText'
 import { CommentsSection } from '@/components/comments/CommentsSection'
@@ -161,6 +162,7 @@ export const customContentMetadata = async (
 ): Promise<Metadata> => {
   if (resolved.kind === 'contentArchive') {
     const path = customContentArchivePath(resolved.contentType)
+    if (!path) return {}
     return metadataFor({
       context: ctx,
       description: resolved.contentType.description ?? null,
@@ -170,6 +172,7 @@ export const customContentMetadata = async (
   }
   if (resolved.kind === 'taxonomyArchive') {
     const path = taxonomyArchivePath(resolved.taxonomy)
+    if (!path) return {}
     return metadataFor({
       context: ctx,
       description: resolved.taxonomy.description ?? null,
@@ -179,6 +182,7 @@ export const customContentMetadata = async (
   }
   if (resolved.kind === 'taxonomyTerm') {
     const path = taxonomyTermPath(resolved.taxonomy, resolved.term)
+    if (!path) return {}
     return metadataFor({
       context: ctx,
       description: resolved.term.description ?? resolved.taxonomy.description ?? null,
@@ -189,6 +193,7 @@ export const customContentMetadata = async (
 
   const { contentType, entry } = resolved
   const path = customContentEntryPath(contentType, entry)
+  if (!path) return {}
   const image = isMedia(entry.ogImage) ? entry.ogImage : isMedia(entry.heroImage) ? entry.heroImage : null
   const meta = metadataFor({
     context: ctx,
@@ -277,6 +282,7 @@ export const CustomContentArchiveView = async ({
   const t = dictionary(ctx.locale)
   const title = typePluralLabel(contentType)
   const archivePath = customContentArchivePath(contentType)
+  if (!archivePath) notFound()
   const localizedArchive = href(archivePath, ctx.locale, ctx.site)
 
   const [entriesResult, allTaxonomies] = await Promise.all([
@@ -296,7 +302,14 @@ export const CustomContentArchiveView = async ({
   const typeTaxonomyIds = new Set(
     (contentType.taxonomies ?? []).map(idOf).filter((id): id is string => Boolean(id)),
   )
-  const linkedTaxonomies = allTaxonomies.filter((tax) => typeTaxonomyIds.has(String(tax.id)))
+  const linkedTaxonomies = allTaxonomies.flatMap((tax) => {
+    const path = taxonomyArchivePath(tax)
+    return path && typeTaxonomyIds.has(String(tax.id)) ? [{ tax, path }] : []
+  })
+  const linkedEntries = entriesResult.docs.flatMap((entry) => {
+    const path = customContentEntryPath(contentType, entry)
+    return path ? [{ entry, path }] : []
+  })
 
   const crumbs: Crumb[] = [homeCrumb(ctx), { current: true, label: title }]
 
@@ -306,10 +319,10 @@ export const CustomContentArchiveView = async ({
         actions={
           linkedTaxonomies.length > 0 ? (
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              {linkedTaxonomies.map((tax) => (
+              {linkedTaxonomies.map(({ tax, path }) => (
                 <Link
                   className="link-inline type-ui"
-                  href={href(taxonomyArchivePath(tax), ctx.locale, ctx.site)}
+                  href={href(path, ctx.locale, ctx.site)}
                   key={tax.id}
                 >
                   {taxonomyPluralLabel(tax)}
@@ -322,16 +335,16 @@ export const CustomContentArchiveView = async ({
         title={title}
       />
       <ContentContainer className="pb-16">
-        {entriesResult.docs.length === 0 ? (
+        {linkedEntries.length === 0 ? (
           <EmptyState locale={ctx.locale} />
         ) : (
           <>
             <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-              {entriesResult.docs.map((entry) => (
+              {linkedEntries.map(({ entry, path }) => (
                 <EntryCard
                   context={ctx}
                   entry={entry}
-                  entryHref={href(customContentEntryPath(contentType, entry), ctx.locale, ctx.site)}
+                  entryHref={href(path, ctx.locale, ctx.site)}
                   key={entry.id}
                 />
               ))}
@@ -365,9 +378,10 @@ const resolveRelationLink = async (
     if (!entry || (entry.status && entry.status !== 'published' && !ctx.draft)) return null
     const typeId = idOf(entry.contentType)
     const def = contentTypes.find((item) => String(item.id) === typeId)
-    if (!def) return null
+    const path = def && customContentEntryPath(def, entry)
+    if (!path) return null
     return {
-      href: href(customContentEntryPath(def, entry), ctx.locale, ctx.site),
+      href: href(path, ctx.locale, ctx.site),
       label: entry.title,
     }
   }
@@ -398,6 +412,7 @@ export const CustomContentEntryView = async ({
   const t = dictionary(ctx.locale)
   const archivePath = customContentArchivePath(contentType)
   const entryPath = customContentEntryPath(contentType, entry)
+  if (!entryPath) notFound()
 
   const [termRelations, contentRelations, comments, allTaxonomies, allTypes] = await Promise.all([
     getEntryTermRelations(ctx.locale, { where: { entry: { equals: entry.id } } }),
@@ -416,9 +431,10 @@ export const CustomContentEntryView = async ({
     const term = rel.term
     const taxId = idOf(rel.taxonomy) ?? idOf(term.taxonomy)
     const tax = taxId ? taxonomyById.get(taxId) : undefined
-    if (!tax) continue
+    const path = tax && taxonomyTermPath(tax, term)
+    if (!path) continue
     termLinks.push({
-      href: href(taxonomyTermPath(tax, term), ctx.locale, ctx.site),
+      href: href(path, ctx.locale, ctx.site),
       id: term.id,
       label: term.name,
     })
@@ -451,7 +467,7 @@ export const CustomContentEntryView = async ({
 
   const crumbs: Crumb[] = [
     homeCrumb(ctx),
-    ...(contentType.hasArchive !== false
+    ...(archivePath && contentType.hasArchive !== false
       ? [{ href: href(archivePath, ctx.locale, ctx.site), label: typePluralLabel(contentType) }]
       : []),
     { current: true, label: entry.title },
@@ -567,8 +583,13 @@ export const TaxonomyArchiveView = async ({
   const t = dictionary(ctx.locale)
   const title = taxonomyPluralLabel(taxonomy)
   const path = taxonomyArchivePath(taxonomy)
+  if (!path) notFound()
   const terms = await getTaxonomyTerms(ctx.locale, {
     where: { taxonomy: { equals: taxonomy.id } },
+  })
+  const linkedTerms = terms.flatMap((term) => {
+    const termPath = taxonomyTermPath(taxonomy, term)
+    return termPath ? [{ term, termPath }] : []
   })
 
   const crumbs: Crumb[] = [homeCrumb(ctx), { current: true, label: title }]
@@ -577,15 +598,15 @@ export const TaxonomyArchiveView = async ({
     <InteriorPage context={ctx} crumbs={crumbs} currentPath={path} label={t.breadcrumb}>
       <SectionHeader lede={taxonomy.description ?? null} title={title} />
       <ContentContainer className="pb-16">
-        {terms.length === 0 ? (
+        {linkedTerms.length === 0 ? (
           <EmptyState locale={ctx.locale} />
         ) : (
           <ul className="max-w-[52rem] border-b border-line-structural">
-            {terms.map((term) => (
+            {linkedTerms.map(({ term, termPath }) => (
               <li className="border-t border-line-structural py-5" key={term.id}>
                 <Link
                   className="link-inline type-subheading"
-                  href={href(taxonomyTermPath(taxonomy, term), ctx.locale, ctx.site)}
+                  href={href(termPath, ctx.locale, ctx.site)}
                 >
                   {term.name}
                 </Link>
@@ -611,6 +632,7 @@ export const TaxonomyTermView = async ({
   const t = dictionary(ctx.locale)
   const taxPath = taxonomyArchivePath(taxonomy)
   const termPath = taxonomyTermPath(taxonomy, term)
+  if (!taxPath || !termPath) notFound()
 
   const [relations, contentTypes] = await Promise.all([
     getEntryTermRelations(ctx.locale, { where: { term: { equals: term.id } } }),
@@ -618,7 +640,7 @@ export const TaxonomyTermView = async ({
   ])
 
   const typeById = new Map(contentTypes.map((def) => [String(def.id), def]))
-  const entries: { contentType: ContentTypeDefinitionDoc; entry: ContentEntryDoc }[] = []
+  const entries: { entry: ContentEntryDoc; path: string }[] = []
 
   for (const rel of relations) {
     const entry =
@@ -631,8 +653,9 @@ export const TaxonomyTermView = async ({
     if (!ctx.draft && entry.status && entry.status !== 'published') continue
     const typeId = idOf(entry.contentType)
     const contentType = typeId ? typeById.get(typeId) : undefined
-    if (!contentType) continue
-    entries.push({ contentType, entry })
+    const path = contentType && customContentEntryPath(contentType, entry)
+    if (!path) continue
+    entries.push({ entry, path })
   }
 
   const crumbs: Crumb[] = [
@@ -651,11 +674,11 @@ export const TaxonomyTermView = async ({
           <EmptyState locale={ctx.locale} />
         ) : (
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-            {entries.map(({ contentType, entry }) => (
+            {entries.map(({ entry, path }) => (
               <EntryCard
                 context={ctx}
                 entry={entry}
-                entryHref={href(customContentEntryPath(contentType, entry), ctx.locale, ctx.site)}
+                entryHref={href(path, ctx.locale, ctx.site)}
                 key={entry.id}
               />
             ))}
