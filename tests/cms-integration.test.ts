@@ -171,6 +171,27 @@ describe('custom content types & taxonomies routing', () => {
     const rootMatch = matchCustomContentRoute(['manifesto'], types, taxonomies)
     expect(rootMatch?.kind).toBe('rootEntryCandidates')
   })
+
+  it('skips missing archive fallbacks without hiding valid routes', () => {
+    // CMS JSON is typed at the call site but may omit the key at runtime.
+    const missingKey = { id: 'legacy' } as ContentTypeDefinitionDoc
+    const emptyKey = { id: 'blank', archiveSlug: ' // ', key: ' ' }
+    const fallback = { id: 'ct-localized', key: ' پروژه ' }
+    const explicit = { id: 'ct-explicit', archiveSlug: ' /featured/ ' } as ContentTypeDefinitionDoc
+    const nonString = { id: 'legacy-number', archiveSlug: 123, key: 456 } as unknown as ContentTypeDefinitionDoc
+    const malformed = [missingKey, emptyKey, nonString]
+    const definitions = [...malformed, ...types, fallback, explicit]
+    const taxonomyDefinitions = [...malformed, ...taxonomies]
+    expect(matchCustomContentRoute(['exhibitions'], definitions, taxonomyDefinitions)).toMatchObject({ kind: 'contentArchive', contentType: types[0] })
+    expect(matchCustomContentRoute(['awards', 'a42'], definitions, taxonomyDefinitions)).toMatchObject({ kind: 'contentEntry', by: 'id' })
+    expect(matchCustomContentRoute(['disciplines'], definitions, taxonomyDefinitions)).toMatchObject({ kind: 'taxonomyArchive', taxonomy: taxonomies[0] })
+    expect(matchCustomContentRoute(['disciplines', 'design'], definitions, taxonomyDefinitions)).toMatchObject({ kind: 'taxonomyTerm', termSlug: 'design' })
+    expect(matchCustomContentRoute([encodeURIComponent('پروژه')], definitions, taxonomyDefinitions)).toMatchObject({ kind: 'contentArchive', contentType: fallback })
+    expect(matchCustomContentRoute(['featured'], definitions, taxonomyDefinitions)).toMatchObject({ kind: 'contentArchive', contentType: explicit })
+    expect(matchCustomContentRoute(['manifesto'], definitions, taxonomyDefinitions)).toMatchObject({ kind: 'rootEntryCandidates' })
+    expect(matchCustomContentRoute(['unknown'], malformed, malformed)).toBeNull()
+    expect(matchCustomContentRoute([''], malformed, malformed)).toBeNull()
+  })
 })
 
 describe('approved comments & reviews tree', () => {

@@ -16,8 +16,11 @@ import type {
  */
 
 export const archiveSlugFor = (definition: { archiveSlug?: null | string; key: string }): string => {
-  const raw = (definition.archiveSlug ?? '').trim().replace(/^\/+|\/+$/gu, '')
-  return raw || definition.key.trim()
+  const raw = typeof definition.archiveSlug === 'string'
+    ? definition.archiveSlug.trim().replace(/^\/+|\/+$/gu, '')
+    : ''
+  // CMS JSON can omit the key even though the documented type requires it.
+  return raw || (typeof definition.key === 'string' ? definition.key.trim() : '')
 }
 
 export const customContentArchivePath = (definition: Pick<ContentTypeDefinitionDoc, 'archiveSlug' | 'key'>): string =>
@@ -66,6 +69,7 @@ export const matchCustomContentRoute = (
   if (segments.length === 0 || segments.length > 2) return null
 
   const first = safeDecodeSegment(segments[0]!)
+  if (!first) return null
   const second = segments[1] !== undefined ? safeDecodeSegment(segments[1]) : undefined
 
   if (segments.length === 1) {
